@@ -582,7 +582,7 @@
       letter-spacing: .4px;
       padding-top: 2px;
     }
-    .drag-handle { cursor: grab; touch-action: none; }
+    .drag-handle { width: 34px; height: 30px; font-size: 17px; color: var(--navy); cursor: grab; touch-action: none; }
     .drag-handle:active { cursor: grabbing; }
     .day-editor.dragging { opacity: .45; }
     .day-editor.drop-before { border-top: 3px solid var(--orange); }
@@ -1237,6 +1237,18 @@
         </div>`;
     }
 
+    function reorderDay(from, targetIndex, after) {
+      if (!Number.isInteger(from) || from < 0 || from >= current.days.length || from === targetIndex) return;
+      const [movedDay] = current.days.splice(from, 1);
+      let destination = targetIndex;
+      if (from < destination) destination--;
+      if (after) destination++;
+      current.days.splice(destination, 0, movedDay);
+      saveDraft();
+      renderEditor();
+      renderDocument();
+    }
+
     function renderEditor() {
       const editor = $('#editorPanel');
       const custom = isCustomPackage(selectedId);
@@ -1362,6 +1374,44 @@
         renderDocument();
       });
 
+      let pointerDrag = null;
+
+      $('#dayEditors').addEventListener('pointerdown', e => {
+        const handle = e.target.closest('.drag-handle');
+        const box = handle?.closest('.day-editor');
+        if (!box || e.pointerType === 'mouse') return;
+        pointerDrag = { pointerId: e.pointerId, from: Number(box.dataset.dayIndex) };
+        box.classList.add('dragging');
+        e.preventDefault();
+      });
+
+      $('#dayEditors').addEventListener('pointermove', e => {
+        if (!pointerDrag || pointerDrag.pointerId !== e.pointerId) return;
+        e.preventDefault();
+        const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.day-editor');
+        $('#dayEditors').querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+        if (!target || Number(target.dataset.dayIndex) === pointerDrag.from) return;
+        const rect = target.getBoundingClientRect();
+        const after = e.clientY >= rect.top + rect.height / 2;
+        target.classList.add(after ? 'drop-after' : 'drop-before');
+      });
+
+      const finishPointerDrag = e => {
+        if (!pointerDrag || pointerDrag.pointerId !== e.pointerId) return;
+        const from = pointerDrag.from;
+        const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.day-editor');
+        const rect = target?.getBoundingClientRect();
+        const after = rect ? e.clientY >= rect.top + rect.height / 2 : false;
+        pointerDrag = null;
+        $('#dayEditors').querySelectorAll('.dragging, .drop-before, .drop-after').forEach(el => {
+          el.classList.remove('dragging', 'drop-before', 'drop-after');
+        });
+        if (target) reorderDay(from, Number(target.dataset.dayIndex), after);
+      };
+
+      $('#dayEditors').addEventListener('pointerup', finishPointerDrag);
+      $('#dayEditors').addEventListener('pointercancel', finishPointerDrag);
+
       $('#dayEditors').addEventListener('dragstart', e => {
         const handle = e.target.closest('.drag-handle');
         const box = handle?.closest('.day-editor');
@@ -1387,17 +1437,9 @@
         e.preventDefault();
         const from = Number(e.dataTransfer.getData('text/plain'));
         const targetIndex = Number(target.dataset.dayIndex);
-        if (!Number.isInteger(from) || from < 0 || from >= current.days.length || from === targetIndex) return;
         const rect = target.getBoundingClientRect();
         const after = e.clientY >= rect.top + rect.height / 2;
-        const [movedDay] = current.days.splice(from, 1);
-        let destination = targetIndex;
-        if (from < destination) destination--;
-        if (after) destination++;
-        current.days.splice(destination, 0, movedDay);
-        saveDraft();
-        renderEditor();
-        renderDocument();
+        reorderDay(from, targetIndex, after);
       });
 
       $('#dayEditors').addEventListener('dragend', () => {
