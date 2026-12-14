@@ -1,0 +1,1760 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b40">
+  <title>Pavan Tours & Travels | Itinerary Builder & PDF Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <style>
+    :root {
+      --ink: #172b3a;
+      --navy: #102b40;
+      --muted: #69747c;
+      --paper: #fffdf9;
+      --canvas: #f4f1eb;
+      --line: #e6e1d8;
+      --orange: #e77b34;
+      --saffron: #f2b544;
+      --gold: #d99b26;
+      --green: #3c6e57;
+      --serif: 'Playfair Display', 'Noto Sans Gujarati', Georgia, serif;
+      --sans: 'DM Sans', 'Noto Sans Gujarati', Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 14px/1.55 var(--sans);
+    }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 3px solid #e77b3470;
+      outline-offset: 2px;
+    }
+    .topbar {
+      height: 76px;
+      background: var(--navy);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 clamp(18px, 5vw, 76px);
+      border-bottom: 3px solid var(--saffron);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      color: inherit;
+      text-decoration: none;
+    }
+    .brand img {
+      width: 46px;
+      height: 46px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 50%;
+      padding: 3px;
+      border: 1.5px solid var(--saffron);
+    }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      border: 1.5px solid var(--saffron);
+      border-radius: 50%;
+      color: var(--saffron);
+      font-family: var(--serif);
+      font-size: 23px;
+    }
+    .brand-name {
+      font-weight: 700;
+      letter-spacing: .3px;
+      font-size: 15px;
+      display: block;
+    }
+    .brand-tag {
+      display: block;
+      color: #f2c56b;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+    .top-actions { display: flex; gap: 10px; align-items: center; }
+    .top-note { font-size: 11px; color: #d0dbe0; letter-spacing: .3px; }
+    .button {
+      border: 0;
+      border-radius: 5px;
+      padding: 10px 15px;
+      font-weight: 700;
+      transition: transform .15s, background .15s, opacity .15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .button:hover:not(:disabled) { transform: translateY(-1px); }
+    .button:disabled { opacity: .6; cursor: not-allowed; }
+    .button-primary { background: var(--orange); color: white; }
+    .button-primary:hover:not(:disabled) { background: #d76924; }
+    .button-quiet { background: #fff; color: var(--navy); border: 1px solid var(--line); }
+    .button-dark { background: var(--navy); color: #fff; }
+    .button-small { padding: 8px 12px; font-size: 12px; }
+    .page {
+      max-width: 1400px;
+      margin: auto;
+      padding: 28px clamp(16px, 4vw, 56px) 68px;
+    }
+    .home-hero {
+      position: relative;
+      min-height: 310px;
+      overflow: hidden;
+      background: var(--navy);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: clamp(28px, 5vw, 64px);
+      margin-bottom: 34px;
+      border-radius: 8px;
+      border-bottom: 4px solid var(--saffron);
+    }
+    .home-hero:before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(16, 43, 64, .96), rgba(16, 43, 64, .78) 58%, rgba(231, 123, 52, .28)),
+        url('https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1800&q=85') center 53%/cover;
+    }
+    .hero-content { position: relative; max-width: 640px; }
+    .hero-badge {
+      position: relative;
+      background: rgba(255, 255, 255, .96);
+      color: var(--navy);
+      padding: 18px 22px;
+      border-radius: 8px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .24);
+      border-top: 4px solid var(--orange);
+      min-width: 210px;
+    }
+    .hero-badge img { width: 110px; height: auto; object-fit: contain; display: block; margin: 0 auto 8px; }
+    .hero-badge small { display: block; color: var(--muted); font-size: 11px; line-height: 1.4; }
+    .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 700;
+      color: var(--saffron);
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    .hero-content h1 {
+      font: 600 clamp(34px, 5vw, 54px)/1.08 var(--serif);
+      margin: 12px 0;
+    }
+    .hero-content p { color: #e2e8e9; max-width: 490px; margin: 0 0 18px; }
+    .hero-quote { font: italic 17px var(--serif); color: #f2c56b; }
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 0 18px;
+    }
+    .section-heading h2 { font: 600 27px var(--serif); margin: 3px 0 0; }
+    .section-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+    .package-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .package-card {
+      min-height: 280px;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      background: var(--navy);
+      color: #fff;
+      border-radius: 8px;
+      display: flex;
+      align-items: end;
+      padding: 22px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px #132f401a;
+      border: 1px solid #f2b54433;
+      transition: transform .18s, box-shadow .18s;
+    }
+    .package-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px #132f402e;
+    }
+    .package-card:before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        linear-gradient(0deg, rgba(11, 28, 40, .96) 10%, rgba(11, 28, 40, .52) 55%, rgba(11, 28, 40, .18) 100%),
+        var(--card-image) center/cover;
+    }
+    .card-top {
+      position: absolute;
+      top: 15px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      background: rgba(16, 43, 64, .82);
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      border: 1px solid rgba(242, 181, 68, .45);
+    }
+    .card-logo img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 50%;
+      padding: 2px;
+    }
+    .card-badges { display: flex; gap: 6px; align-items: center; }
+    .card-duration {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      background: var(--orange);
+      color: #fff;
+      padding: 5px 9px;
+      border-radius: 4px;
+    }
+    .card-custom-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: var(--saffron);
+      color: var(--navy);
+      padding: 5px 8px;
+      border-radius: 4px;
+    }
+    .card-info { width: 100%; }
+    .card-info h3 {
+      font: 600 24px/1.2 var(--serif);
+      margin: 0 0 6px;
+      max-width: 500px;
+    }
+    .card-info p { color: #e2e8e9; margin: 0; font-size: 12px; }
+    .card-meta {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #f5d384;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #ffffff44;
+    }
+    .card-price { font-size: 12px; color: #f5d384; }
+    .card-price strong { font-size: 19px; color: white; }
+    .card-open {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .7px;
+      color: var(--saffron);
+    }
+    .home-empty {
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed #c9c0b1;
+      grid-column: 1/-1;
+    }
+    .app-footer {
+      margin-top: 54px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(310px, 390px) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .editor-panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 20px;
+      box-shadow: 0 3px 12px #172b3a08;
+    }
+    .editor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .editor-head h2 { font: 600 22px var(--serif); margin: 0; }
+    .back-link {
+      border: 0;
+      background: none;
+      color: var(--navy);
+      font-weight: 700;
+      padding: 5px 0;
+    }
+    .guest-spotlight {
+      background: #fff6e6;
+      border: 1.5px solid var(--saffron);
+      border-radius: 6px;
+      padding: 13px;
+      margin-bottom: 16px;
+    }
+    .guest-spotlight label {
+      display: block;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--navy);
+      margin-bottom: 5px;
+    }
+    .guest-spotlight small {
+      display: block;
+      color: #6b5637;
+      font-size: 11px;
+      margin-top: 5px;
+    }
+    .guest-spotlight input {
+      width: 100%;
+      border: 1px solid #d9b676;
+      border-radius: 4px;
+      background: #fff;
+      padding: 10px 11px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+    .editor-toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .editor-toolbar .button { flex: 1; min-width: 100px; }
+    .field { margin-bottom: 12px; }
+    .field label, .field-label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 700;
+      font-size: 11px;
+      color: #475560;
+    }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      border: 1px solid #dcd7ce;
+      border-radius: 4px;
+      background: white;
+      padding: 8px 10px;
+      color: var(--ink);
+    }
+    .field textarea { min-height: 78px; resize: vertical; line-height: 1.45; }
+    .field input[type=number] { appearance: textfield; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+    .form-grid .span-2 { grid-column: 1/-1; }
+    .fieldset {
+      border: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 0 0;
+      margin: 16px 0 0;
+    }
+    .fieldset legend {
+      font-weight: 700;
+      font-size: 12px;
+      padding: 0 8px 0 0;
+      color: var(--navy);
+    }
+    .day-editor {
+      border: 1px solid var(--line);
+      padding: 10px;
+      margin-bottom: 9px;
+      background: #fffefa;
+      border-radius: 4px;
+    }
+    .day-editor-head {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+    .day-editor-head input { min-width: 0; }
+    .day-editor-head input:first-child { width: 72px; flex: 0 0 72px; }
+    .day-editor-head input:nth-child(2) { flex: 1; }
+    .day-editor textarea { min-height: 76px; }
+    .day-actions { display: flex; gap: 4px; }
+    .tiny-button {
+      border: 0;
+      background: #f0ede7;
+      width: 26px;
+      height: 27px;
+      border-radius: 3px;
+      color: var(--navy);
+      font-weight: 700;
+    }
+    .add-day {
+      width: 100%;
+      border: 1px dashed #c9c0b1;
+      background: transparent;
+      color: var(--navy);
+      padding: 9px;
+      font-weight: 700;
+      border-radius: 4px;
+    }
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+    .switch-row strong { display: block; font-size: 12px; }
+    .switch-row small { color: var(--muted); font-size: 10px; }
+    .switch {
+      appearance: none;
+      width: 40px;
+      height: 22px;
+      background: #cbc7bf;
+      border-radius: 20px;
+      position: relative;
+      cursor: pointer;
+      transition: background .2s;
+      flex: 0 0 auto;
+    }
+    .switch:before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: white;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      transition: transform .2s;
+    }
+    .switch:checked { background: var(--green); }
+    .switch:checked:before { transform: translateX(18px); }
+    .cost-fields {
+      padding: 12px;
+      background: #f8f2e7;
+      border-radius: 4px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 10px;
+      margin-top: 6px;
+    }
+    .preview-wrap { min-width: 0; }
+    .preview-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 700;
+    }
+    .paper {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      min-height: 900px;
+      background: #fff;
+      padding: clamp(24px, 4vw, 48px);
+      box-shadow: 0 4px 20px #172b3a12;
+      border: 1px solid #e9e5dd;
+    }
+    .print-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 3px solid var(--saffron);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    .print-head-left { display: flex; align-items: center; gap: 14px; }
+    .print-head img { width: 78px; height: 78px; object-fit: contain; }
+    .print-mark {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--saffron);
+      border-radius: 50%;
+      font: 36px var(--serif);
+      color: var(--orange);
+      flex: 0 0 auto;
+    }
+    .print-brand h2 { font: 700 21px var(--serif); margin: 0; color: var(--navy); }
+    .print-brand p { margin: 2px 0 0; color: var(--muted); font-size: 10px; letter-spacing: 1.3px; text-transform: uppercase; }
+    .print-brand .tagline { font: italic 13px var(--serif); color: var(--orange); letter-spacing: 0; text-transform: none; margin-top: 3px; }
+    .print-head-right {
+      text-align: right;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .print-head-right strong { color: var(--navy); display: block; }
+    .print-title { font: 600 28px/1.2 var(--serif); color: var(--navy); margin: 0 0 6px; }
+    .print-subtitle { color: var(--orange); font-weight: 700; font-size: 13px; margin: 0 0 16px; }
+    .greeting {
+      padding: 13px 16px;
+      background: #fbf5e9;
+      border-left: 4px solid var(--orange);
+      margin: 14px 0 20px;
+      border-radius: 0 4px 4px 0;
+    }
+    .greeting strong { color: var(--navy); font-size: 15px; }
+    .doc-section { margin: 20px 0; }
+    .doc-section h3 {
+      font: 600 17px var(--serif);
+      margin: 0 0 10px;
+      color: var(--navy);
+      padding-bottom: 5px;
+      border-bottom: 1.5px solid var(--saffron);
+    }
+    .overview-table, .cost-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+    .overview-table th, .overview-table td, .cost-table th, .cost-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      vertical-align: top;
+    }
+    .overview-table th { width: 24%; background: #faf7f1; color: #4a565e; font-weight: 600; }
+    .day-row {
+      display: grid;
+      grid-template-columns: 88px 1fr;
+      gap: 13px;
+      padding: 11px 0;
+      border-bottom: 1px solid #ece8e1;
+      break-inside: avoid;
+    }
+    .day-number {
+      color: var(--orange);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      padding-top: 2px;
+    }
+    .itinerary-day-date { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+    .day-copy h4 { font-size: 13.5px; margin: 0 0 4px; color: var(--navy); }
+    .day-copy p { font-size: 12.5px; color: #3c4850; margin: 0; white-space: pre-line; line-height: 1.55; }
+    .detail-list { margin: 0; padding-left: 18px; }
+    .detail-list li { padding: 3px 0; font-size: 12.5px; white-space: pre-line; }
+    .special-note-box {
+      background: #fff6e6;
+      border: 1px solid var(--saffron);
+      border-left: 4px solid var(--orange);
+      padding: 11px 14px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      color: var(--navy);
+      white-space: pre-line;
+    }
+    .cost-table th { background: var(--navy); color: white; }
+    .cost-total td { font-weight: 700; background: #fbf5e9; color: var(--navy); }
+    .cost-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
+    .doc-footer {
+      margin-top: 30px;
+      padding-top: 13px;
+      border-top: 2.5px solid var(--saffron);
+      font-size: 11px;
+      color: #4f5c64;
+      line-height: 1.6;
+      text-align: center;
+    }
+    .doc-footer strong { color: var(--navy); font-size: 12px; }
+    .hidden { display: none !important; }
+    .workspace-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-bottom: 16px;
+    }
+    .status-note { font-size: 11px; color: var(--muted); margin-left: auto; }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .workspace > * { min-width: 0; }
+      .editor-panel { order: 2; }
+      .preview-wrap { order: 1; }
+      .paper { min-height: 0; }
+      .top-note { display: none; }
+      .home-hero { flex-direction: column; align-items: flex-start; }
+    }
+    @media (max-width: 620px) {
+      .topbar { height: 68px; padding: 0 14px; }
+      .brand-name { font-size: 13px; }
+      .brand-tag { font-size: 9px; }
+      .top-actions .button { padding: 8px 10px; font-size: 11px; }
+      .page { padding: 16px 13px 42px; }
+      .home-hero { min-height: 280px; padding: 24px 20px; margin-bottom: 24px; }
+      .hero-content h1 { font-size: 34px; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .package-grid { grid-template-columns: 1fr; gap: 14px; }
+      .package-card { min-height: 245px; padding: 18px; }
+      .card-info h3 { font-size: 21px; }
+      .app-footer { flex-direction: column; }
+      .paper { padding: 20px 16px; }
+      .print-head { flex-direction: column; align-items: flex-start; }
+      .print-head-right { text-align: left; }
+      .overview-table th { width: 32%; }
+      .day-row { grid-template-columns: 68px 1fr; gap: 8px; }
+      .editor-panel { padding: 15px; }
+    }
+    @media print {
+      @page { size: A4; margin: 13mm 12mm; }
+      body { background: white !important; }
+      .topbar, .page > *:not(.workspace), .editor-panel, .preview-label, .workspace-actions { display: none !important; }
+      .page { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+      .workspace { display: block !important; }
+      .preview-wrap { display: block !important; }
+      .paper {
+        display: block !important;
+        width: auto !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+      }
+      .print-head { break-inside: avoid; }
+      .doc-section { break-inside: auto; }
+      .doc-section h3 { break-after: avoid; }
+      .overview-table tr, .cost-table tr, .day-row, .special-note-box { break-inside: avoid; }
+      .doc-footer { break-inside: avoid; }
+      a { color: inherit; text-decoration: none; }
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" id="brandHomeLink" aria-label="Pavan Tours & Travels home">
+      <img src="image_c05de8.png" alt="Pavan Tours & Travels logo" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+      <span class="brand-mark" hidden>P</span>
+      <span>
+        <span class="brand-name">PAVAN TOURS & TRAVELS</span>
+        <span class="brand-tag">Dream It, Plan It, Live It</span>
+      </span>
+    </a>
+    <div class="top-actions">
+      <span class="top-note">AHMEDABAD · 9909900089</span>
+      <button class="button button-primary" id="newPackageTop">＋ New Package</button>
+    </div>
+  </header>
+
+  <main class="page" id="homePage">
+    <section class="home-hero">
+      <div class="hero-content">
+        <div class="eyebrow">Pavan Tours & Travels · Ahmedabad</div>
+        <h1>Journeys worth<br>remembering.</h1>
+        <p>Select a curated tour poster below or create a custom package. Enter your guest's name to instantly generate, customize, and download a branded A4 PDF itinerary & quotation.</p>
+        <div class="hero-quote">"Dream It, Plan It, Live It"</div>
+      </div>
+      <div class="hero-badge">
+        <img src="image_c05de8.png" alt="Pavan Tours & Travels" onerror="this.hidden=true">
+        <strong>Official Quotation Studio</strong>
+        <small>205, Sunrise Mall, Mansi Circle<br>Ahmedabad 380015</small>
+      </div>
+    </section>
+
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow" style="color:var(--orange)">Ready to explore</div>
+        <h2>Curated & Custom Tour Packages</h2>
+      </div>
+      <p id="packageCount"></p>
+    </div>
+
+    <section class="package-grid" id="packageGrid" aria-label="Travel packages"></section>
+
+    <footer class="app-footer">
+      <span>PAVAN TOURS & TRAVELS · 205, Sunrise Mall, Nr. Swaminarayan Mandir, Mansi Circle, Judges Bunglow Road, Ahmedabad 380015</span>
+      <span>Contact: 9909900089 / 9913190089 / 99257 01525</span>
+    </footer>
+  </main>
+
+  <main class="page hidden" id="workspacePage">
+    <div class="workspace-actions">
+      <button class="back-link" id="backHome">← All Packages</button>
+      <span class="status-note" id="savedStatus">Draft saved on this device</span>
+      <button class="button button-quiet button-small" id="savePackage">Save as Custom Package</button>
+      <button class="button button-dark button-small" id="printPdf">🖨 Print / Save PDF</button>
+      <button class="button button-primary button-small" id="exportPdf">⇩ Download PDF</button>
+    </div>
+    <div class="workspace">
+      <aside class="editor-panel" id="editorPanel" aria-label="Itinerary editor"></aside>
+      <section class="preview-wrap" aria-label="Itinerary preview">
+        <div class="preview-label">
+          <span>Guest-ready itinerary preview</span>
+          <span>A4 · Branded PDF Layout</span>
+        </div>
+        <article class="paper" id="printDocument"></article>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const LOGO_URL = 'image_c05de8.png';
+
+    const packages = [
+      {
+        id: 'jaisalmer-desert',
+        title: 'Jaisalmer Desert Delight',
+        duration: '3N / 4D',
+        basePrice: 9999,
+        departureDate: '20 Dec. 2026',
+        persons: 11,
+        pickupDrop: 'Jaisalmer / Ahmedabad',
+        transport: 'Tempo Travel',
+        mealPlan: 'Breakfast & Dinner',
+        rooms: '4 Rooms',
+        hotels: 'Jaisalmer: Hotel Purus\nSam: Siya Resort',
+        route: 'Ahmedabad · Jaisalmer · Tanot Mata · Longewala · Sam Sand Dunes · Kuldhara · Ramdevra',
+        image: 'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=1100&q=82',
+        highlights: 'Jaisalmer Fort · Patwon Haveli · Salim Singh Haveli · Gadisar Lake · Tanot Mata Temple · Longewala War Memorial · Sam Sand Dunes · Camel Safari & Jeep Ride · Rajasthani Folk Dance & Music · Kuldhara Haunted Village · Ramdevra',
+        days: [
+          {
+            day: 'Day 00',
+            title: 'Ahmedabad to Jaisalmer',
+            description: 'In night from Ahmedabad to Jaisalmer drive start whole night journey and next day morning in Jaisalmer.'
+          },
+          {
+            day: 'Day 01',
+            title: 'Jaisalmer Local',
+            description: 'Morning check into hotel, fresh up and after breakfast ready for city tour of Golden City. First we visit Vyas Chhatri & Gadisar Lake.\n\nLater visit Jaisalmer Fort (Golden Fort) — known for its narrow lanes, 300-600 years old architecture, royal palaces, Patwon Haveli, Salim Singh Haveli, and Jain temples. Overnight stay at the hotel.'
+          },
+          {
+            day: 'Day 02',
+            title: 'Jaisalmer – Desert Sam',
+            description: 'After breakfast, drive towards Tanot Mata Temple, situated near the Indo-Pak border and famous for the miracle during the 1971 war.\n\nProceed to Longewala War Memorial (site of the famous 1971 battle). Later drive to Sam Sand Dunes for an unforgettable desert experience.\n\nEnjoy camel safari or jeep ride over the sand dunes, watch the mesmerizing desert sunset, and in the evening enjoy traditional Rajasthani folk dance and music performance, followed by dinner. Overnight stay in desert camp at Sam.'
+          },
+          {
+            day: 'Day 03',
+            title: 'Kuldhara Haunted Village - Ramdevra – Ahmedabad Drop',
+            description: 'After morning breakfast at camp, check out from tent, drive to Kuldhara Haunted Village & Ramdevra, and drop at Ahmedabad for back home journey.'
+          }
+        ],
+        inclusions: [
+          '03 night\'s accommodation at mentioned hotels/camp (Hotel Purus, Jaisalmer & Siya Resort, Sam — 4 Rooms).',
+          'Pickup / Drop: Ahmedabad / Jaisalmer by Tempo Travel.',
+          'Meal Plan: Breakfast & Dinner.',
+          'In desert: Jeep Safari & Camel Safari with Rajasthani folk dance & music.',
+          'Inclusive of all Taxes (parking, Toll Tax, Green Tax, Fuel, Driver Exp. etc.).'
+        ],
+        exclusions: [
+          'Any monument entry fees / camera fees.',
+          'Any Extra Activity.',
+          'Any meal not mentioned above.',
+          'Any guide charges.'
+        ],
+        remarks: [
+          'Rates are subject to change without prior notice.',
+          'Accommodation in the mentioned or similar hotels subject to availability.',
+          'Cost incidental to any change in the itinerary / stay on account of flight cancellation due to bad weather, ill health, strike, roadblocks and/or factors beyond control.',
+          'As we are not holding any booking, kindly book the same as soon as possible to avoid unavailability or hike in rates.'
+        ],
+        rules: [
+          'No refund will be made for any unused accommodation, missed meals, transportation segments or sightseeing tours due to any reason whatsoever.',
+          'Room allotment will be as per availability at the time of check-in; floor or view preferences are not guaranteed.',
+          '25% advance payment is required to confirm the booking; 100% payment must be cleared 20 days prior to departure.',
+          'Any misconduct or abusive behavior by any guest will result in exclusion from the tour without refund.',
+          'Any damage caused to hotel property by the guest must be compensated directly by the guest.',
+          'The organizer will not be responsible for train/flight/Volvo delays or cancellations; extra arrangements must be paid by the guest.',
+          'If any sightseeing or meal is missed due to late arrival or personal reasons, no refund or alternative will be provided.',
+          'In case of vehicle breakdown, guests are requested to cooperate patiently while replacement arrangements are made.',
+          'Hotel fixed menu is binding on all guests; extra orders will be chargeable directly.'
+        ],
+        cancellation: [
+          'Minimum cancellation charge: 40%.',
+          'Between 45 & 30 days before departure: 50% cancellation charge.',
+          'Between 29 & 15 days before departure: 75% cancellation charge.',
+          'Last 15 days before departure: No Refund.'
+        ]
+      },
+      {
+        id: 'jaisalmer-golden',
+        title: 'Jaisalmer Golden City',
+        duration: '2N / 3D',
+        basePrice: 6999,
+        departureDate: '13 JANUARY (Fix Departure)',
+        persons: 1,
+        pickupDrop: 'Ahmedabad to Ahmedabad',
+        transport: 'Bus / Tour Vehicle',
+        mealPlan: 'Welcome Drink, Snacks, Traditional Rajasthani Dinner & Camp Meals',
+        rooms: 'Sharing Basis (3–4 Sharing / 2 Sharing Couple)',
+        hotels: 'Jaisalmer City Hotel\nSwiss Tent / Desert Camp in Sam',
+        route: 'Ahmedabad · Jaisalmer · Sam Sand Dunes · Kuldhara · Ramdevra · Ahmedabad',
+        image: 'jaisalmer_golden_poster.jpg',
+        sharingOptions: '3–4 Sharing (Three to Four Member, Extra Mattress/With Seat): ₹6,999/- per person\n2 Sharing (Two Member Couple, With Seat): ₹7,999/- per person\n5–9 Year Child: ₹3,999/-',
+        highlights: 'Camel Safari · Sunset Point · Jeep Safari · Rajasthani Folk Music · Dance Group · Bonfire with Snacks · Welcome Drink and Snacks',
+        days: [
+          {
+            day: 'Day 00',
+            title: 'Ahmedabad - Jaisalmer (Over Night Journey)',
+            description: 'Depart from Ahmedabad for Jaisalmer on an overnight journey in bus.'
+          },
+          {
+            day: 'Day 01',
+            title: 'Jaisalmer Fort · Havelis · Gadisar Lake',
+            description: 'Arrive in Jaisalmer and check in. Visit Jaisalmer Fort (Sonar Quila - Golden Fort), Patwon ki Haveli, Salim Singh ki Haveli, and Gadisar Lake (sunset point). Overnight stay.'
+          },
+          {
+            day: 'Day 02',
+            title: 'Tanot Mata · Longewala · Sam Sand Dunes',
+            description: 'Visit Tanot Mata Temple and Longewala War Memorial. At Sam Sand Dunes, enjoy Jeep Safari on the dunes, Sunset Camel Safari, Evening Folk Dance & Cultural Program, Bonfire with Snacks, and Traditional Rajasthani Dinner at Camp. Night Stay: Swiss Tent / Desert Camp in Sam.'
+          },
+          {
+            day: 'Day 03',
+            title: 'Kuldhara Haunted Village · Ramdevra Temple · Return',
+            description: 'Visit Kuldhara Haunted Village (Abandoned 13th-century village) and Ramdevra Temple. After the visit, begin your overnight journey to Ahmedabad in bus.'
+          }
+        ],
+        inclusions: [
+          'Ahmedabad to Ahmedabad tour transfers as per fix departure schedule.',
+          'Accommodation on selected sharing basis (3–4 Sharing ₹6,999/- | 2 Sharing Couple ₹7,999/- | 5–9 Year Child ₹3,999/-).',
+          'Camel Safari & Jeep Safari at Sam Sand Dunes.',
+          'Sunset Point visit.',
+          'Rajasthani Folk Music & Dance Group cultural program.',
+          'Welcome Drink, Bonfire with Snacks & Traditional Rajasthani Dinner at Camp.'
+        ],
+        exclusions: [
+          'Monument entry fees & camera charges.',
+          'Meals not specified in package inclusions.',
+          'Personal expenses, shopping, tips, and travel insurance.'
+        ],
+        remarks: [
+          'Fix Departure Date: 13 JANUARY.',
+          'Per Person Price (Ahmedabad to Ahmedabad): 3–4 Sharing ₹6,999/- | 2 Sharing Couple ₹7,999/- | 5–9 Year Child ₹3,999/-.'
+        ],
+        rules: [
+          'Valid government photo ID is mandatory for all passengers.',
+          'Report at the Ahmedabad departure point on time.',
+          'Itinerary sequence may be adjusted based on local traffic and desert camp operations.'
+        ],
+        cancellation: [
+          'Standard fix departure cancellation terms apply; confirm dates and slabs at booking time.'
+        ]
+      },
+      {
+        id: 'nepal-ayodhya',
+        title: 'Amazing Nepal & Ayodhya',
+        duration: '9N / 10D',
+        basePrice: 22999,
+        departureDate: 'Fix Departure (August, September, October)',
+        persons: 1,
+        pickupDrop: 'Varanasi / Gorakhpur',
+        transport: '2x2 Sitting AC Bus',
+        mealPlan: '10 Breakfast, 9 Lunch, 9 Dinner (Gujarati, Kathiyawadi & Punjabi food by Maharaj)',
+        rooms: 'As per group allocation',
+        hotels: 'Super Deluxe Hotel (Varanasi, Ayodhya, Lumbini, Pokhara, Kathmandu, Chitwan, Gorakhpur)',
+        route: 'Varanasi · Ayodhya · Lumbini · Pokhara · Muktinath · Manokamna · Kathmandu · Chitwan · Gorakhpur',
+        image: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1100&q=82',
+        highlights: 'Kashi Vishwanath & Ganga Aarti · Ram Janmabhoomi Ayodhya · Lumbini Maya Devi Temple · Pokhara Phewa Lake · Muktinath Darshan · Manokamna · Kathmandu Pashupatinath · Chitwan Jungle Safari · Experienced Tour Manager',
+        days: [
+          {
+            day: 'Day 01',
+            title: 'વારાણસી (B/L/D)',
+            description: 'વારાણસી પિક-અપ પછી હોટેલ ચેક-ઇન બાદ કાશી વિશ્વનાથ મંદિર, અસ્સી ઘાટ, મણિકર્ણિકા ઘાટ, સાંજે દશાશ્વમેધ ગંગા આરતી. રાત્રિ રોકાણ વારાણસી માં.'
+          },
+          {
+            day: 'Day 02',
+            title: 'વારાણસી – અયોધ્યા (B/L/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ પછી અયોધ્યા પ્રસ્થાન. શ્રી રામ જન્મભૂમિ મંદિર, હનુમાન ગઢી, મંદિર, સરયુ નદી ઘાટ મુલાકાત ત્યાર બાદ હોટેલ પરત. રાત્રિ રોકાણ અયોધ્યા માં.'
+          },
+          {
+            day: 'Day 03',
+            title: 'અયોધ્યા – લુંબિની (B/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ પછી લુંબિની (નેપાળ) જવા માટે પ્રસ્થાન. લુંબિની માં સિદ્ધાર્થ ગૌતમના જન્મસ્થળ, માયા દેવી મંદિર, અશોક સ્તંભ, પુષ્કરિણી તળાવ, ચાઇનિઝ મઠ, મ્યાનમાર (બર્મા) મઠ, શાક્યમુનિ મઠ. રાત્રિ રોકાણ લુંબિની માં.'
+          },
+          {
+            day: 'Day 04',
+            title: 'પોખરા લોકલ (B/L/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ કર્યા પછી પોખરા લોકલ જોવાલાયક સ્થળો: બિંધ્યબાસિની મંદિર, ડેવિસ ફોલ્સ, ગુપ્તેશ્વર મહાદેવ, ફેવા તળાવ પર બોટિંગ, તાલ બારાહી મંદિર, વિશ્વ શાંતિ પેગોડાની મુલાકાત બાદ હોટેલ પરત. રાત્રિ રોકાણ પોખરા માં.'
+          },
+          {
+            day: 'Day 05',
+            title: 'પોખરા – મુક્તિનાથ (સ્વખર્ચ) (B/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ કર્યા પછી પોખરાથી પુલાશ્રમ ની મુલાકાત. મુક્તિનાથ મંદિર ના દર્શન બાદ પરત. રાત્રિ રોકાણ પોખરા માં.'
+          },
+          {
+            day: 'Day 06',
+            title: 'પોખરા – મનોકામના – કાઠમંડુ (B/L/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ કર્યા પછી પોખરાથી કાઠમંડુ તરફ પ્રસ્થાન. રસ્તામાં મનોકામના મંદિર (સ્વખર્ચ દ્વારા) દર્શન, જે દેવી મનોકામનાનું સ્થાન છે, ત્યાર બાદ કાઠમંડુ હોટેલ ચેક ઇન. રાત્રિ રોકાણ કાઠમંડુ માં.'
+          },
+          {
+            day: 'Day 07',
+            title: 'કાઠમંડુ (B/L/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ પછી, સ્વયંભૂનાથ, કાઠમંડુ દરબાર સ્ક્વેર, પશુપતિનાથ મંદિર, અને અન્ય સ્થાનિક સ્થળોની મુલાકાત. સાંજે કાઠમંડુ માં ખરીદી. રાત્રિ રોકાણ કાઠમંડુ માં.'
+          },
+          {
+            day: 'Day 08',
+            title: 'કાઠમંડુ – ચિતવન (B/L/D)',
+            description: 'વહેલી સવારે બ્રેકફાસ્ટ પછી ચિતવન જવા માટે પ્રસ્થાન. ચિતવનના સ્થાનિક સ્થળોની મુલાકાત જેમ કે થારુ ઘર ગામ અને જંગલ સફારી. રાત્રિ રોકાણ ચિતવન માં.'
+          },
+          {
+            day: 'Day 09',
+            title: 'કાઠમંડુ / ચિતવન – ગોરખપુર (B/L/D)',
+            description: 'સવારે વહેલા બ્રેકફાસ્ટ પછી ચિતવન નેશનલ પાર્ક જંગલ સફારી (જીપ / એલિફન્ટ - સ્વખર્ચ) ત્યાર પછી ગોરખપુર જવા માટે પ્રસ્થાન. રાત્રિ રોકાણ ગોરખપુર માં.'
+          },
+          {
+            day: 'Day 10',
+            title: 'ગોરખપુર – અમદાવાદ (B)',
+            description: 'સવારે બ્રેકફાસ્ટ પછી ગોરખપુરથી અમદાવાદ માટે પ્રસ્થાન. શુભ યાત્રા...'
+          }
+        ],
+        inclusions: [
+          '9 રાત, 10 દિવસ Super Deluxe Hotel રહેવાની વ્યવસ્થા.',
+          'પિકઅપ / ડ્રોપ (વારાણસી / ગોરખપુર) અને 2x2 Sitting AC Bus દ્વારા મુસાફરી.',
+          '10 નાસ્તા, 9 લંચ, 9 રાત્રિભોજન (મહારાજ દ્વારા ગુજરાતી, કાઠિયાવાડી અને પંજાબી ભોજન).',
+          'વારાણસી, અયોધ્યા, લુંબિની, પોખરા, મુક્તિનાથ, કાઠમંડુ, ચિતવન સાઇટસીંગ (કોઈ વધારાનું દર્શન નથી).',
+          'તમામ કર સમાવેશિલ (પાર્કિંગ, ટોલ ટેક્સ, લક્ઝરી ટેક્સ, ગ્રીન ટેક્સ, ઈંધણ ખર્ચ, ડ્રાઈવર ખર્ચ વગેરે).',
+          'અનુભવી ટુર મેનેજરની સેવા.'
+        ],
+        exclusions: [
+          'તમામ વ્યક્તિગત ખર્ચ, વૈકલ્પિક પ્રવાસો અને વધારાના ભોજન.',
+          'સમાવેશમાં ઉલ્લેખ ન હોય તેવી કોઈપણ જગ્યાની પ્રવેશ ફી.',
+          'ટિપ્સ, લોન્ડ્રી અને બહારનું ખોરાક.',
+          'પોર્ટર, પાણી, ઘોડા, રોપ-વે, કેબલ કાર, ટ્રેન ટિકિટ, વિમાન ટિકિટ ખર્ચ.'
+        ],
+        remarks: [
+          'દરોમાં પૂર્વ સૂચના વિના ફેરફાર થઈ શકે છે.',
+          'દર્શાવેલ અથવા સમકક્ષ હોટેલમાં રહેવાની વ્યવસ્થા ઉપલબ્ધતા પર આધારિત રહેશે.',
+          'ખરાબ હવામાન, બીમારી, હડતાળ, માર્ગ અવરોધો કે ફ્લાઇટ રદ થવા અંગેનો વધારાનો ખર્ચ મુસાફરનો રહેશે.',
+          'કોઈ બુકિંગ હોલ્ડ ન હોવાથી વહેલી તકે બુક કરાવવું.',
+          'હવામાન, બીમારી, હડતાળ, માર્ગ અવરોધો અથવા નિયંત્રણ બહારના કારણોસર પ્રવાસ રદ થાય તો કંપની જવાબદાર રહેશે નહીં.'
+        ],
+        rules: [
+          'નેપાળ બોર્ડર ક્રોસિંગ માટે માન્ય ઓરિજિનલ ફોટો ID અને જરૂરી દસ્તાવેજો સાથે રાખવા ફરજિયાત છે.',
+          'પર્વતીય રસ્તાઓ અને બોર્ડર મુસાફરી દરમિયાન ટુર મેનેજર તથા સ્થાનિક નિયમોનું પાલન કરવું.'
+        ],
+        cancellation: [
+          'કેન્સલેશન ચાર્જ અને નિયમો ફાઇનલ બુકિંગ વાઉચર મુજબ લાગુ પડશે.'
+        ]
+      },
+      {
+        id: 'puri-gangasagar',
+        title: 'Jagannath - Puri - Kolkata - Gangasagar Tour',
+        duration: '5N / 6D',
+        basePrice: 16999,
+        departureDate: '2026 Departure',
+        persons: 1,
+        pickupDrop: 'Puri Arrival / Kolkata Drop',
+        transport: 'AC Vehicle',
+        mealPlan: 'Breakfast & Dinner',
+        rooms: 'Double / Triple Sharing',
+        hotels: 'Deluxe Hotel Stay (Puri & Kolkata)',
+        route: 'Puri → Chilika Lake → Konark → Kolkata → Gangasagar → Kolkata',
+        image: 'https://images.unsplash.com/photo-1602643163983-ed0babc39797?auto=format&fit=crop&w=1100&q=82',
+        highlights: 'Shree Jagannath Temple · Puri Beach · Chilika Lake (Satapada) · Konark Sun Temple · Kalighat & Dakshineswar Kali Temple · Victoria Memorial · Howrah Bridge · Gangasagar & Kapil Muni Ashram · Tour Manager Assistance',
+        specialNote: 'ખાસ નોંધ: ગ્રુપ ટુર માં મિનિમમ 20 મેમ્બર હશે તો ગુજરાતી મહારાજ અને ટુર મેનેજર રહેશે, નહીં તો (બ્રેકફાસ્ટ / ડિનર) હોટેલનું રહેશે.',
+        days: [
+          {
+            day: 'દિવસ 01',
+            title: 'પુરી આગમન (B/D)',
+            description: 'પુરી રેલવે સ્ટેશન/એરપોર્ટ પર આગમન બાદ હોટેલમાં ચેક-ઇન. બપોરે શ્રી જગન્નાથ મંદિરના દર્શન, મંદિર પરિસરની મુલાકાત અને સાંજે પુરી બીચ પર સૂર્યાસ્તનો આનંદ. રાત્રિ રોકાણ પુરી.'
+          },
+          {
+            day: 'દિવસ 02',
+            title: 'ચિલકા લેક – સાતપાડા (B/D)',
+            description: 'સવારે નાસ્તા બાદ ચિલકા લેક (સાતપાડા) માટે પ્રસ્થાન. બોટ રાઇડ (સ્વખર્ચ) દ્વારા ઇરાવડી ડોલ્ફિન દર્શન, સી માઉથ અને કુદરતી સૌંદર્યનો આનંદ. સાંજે પુરી પરત. રાત્રિ રોકાણ પુરી.'
+          },
+          {
+            day: 'દિવસ 03',
+            title: 'કોનાર્ક – કોલકાતા (B/D)',
+            description: 'સવારે હોટેલ ચેકઆઉટ બાદ કોનાર્ક સૂર્ય મંદિર અને ચંદ્રભાગા બીચની મુલાકાત. ત્યારબાદ કોલકાતા માટે ટ્રેન/વાહન દ્વારા પ્રસ્થાન. કોલકાતા આગમન બાદ હોટેલમાં ચેક-ઇન. રાત્રિ રોકાણ કોલકાતા.'
+          },
+          {
+            day: 'દિવસ 04',
+            title: 'કોલકાતા લોકલ સાઇટસીંગ (B/D)',
+            description: 'સવારે નાસ્તા બાદ કાલીઘાટ કાલી મંદિર, દક્ષિણેશ્વર કાલી મંદિર, વિક્ટોરિયા મેમોરિયલ, હાવડા બ્રિજ અને ગંગા ઘાટની મુલાકાત. સાંજે સ્થાનિક માર્કેટમાં શોપિંગ. રાત્રિ રોકાણ કોલકાતા.'
+          },
+          {
+            day: 'દિવસ 05',
+            title: 'ગંગાસાગર યાત્રા (B/D)',
+            description: 'વહેલી સવારે ગંગાસાગર માટે પ્રસ્થાન. ફેરી દ્વારા (સ્વખર્ચ) સાગર દ્વીપ પહોંચીને પવિત્ર ગંગાસાગર સ્નાન અને કપિલ મુનિ આશ્રમના દર્શન. સાંજે કોલકાતા પરત. રાત્રિ રોકાણ કોલકાતા.'
+          },
+          {
+            day: 'દિવસ 06',
+            title: 'કોલકાતા ડ્રોપ (B)',
+            description: 'સવારે નાસ્તા બાદ હોટેલ ચેકઆઉટ. સમય મુજબ શોપિંગ અથવા સ્થાનિક મુલાકાત. ત્યારબાદ કોલકાતા એરપોર્ટ/રેલવે સ્ટેશન ડ્રોપ સાથે યાત્રાનો સમાપન.'
+          }
+        ],
+        inclusions: [
+          'Deluxe Hotel Accommodation (02 Nights in Puri & 03 Nights in Kolkata).',
+          'Daily Breakfast & Dinner (05 Breakfasts & 05 Dinners).',
+          'AC Vehicle for all sightseeing and airport/station transfers.',
+          'Experienced Tour Manager assistance (as per the special note).',
+          'All toll taxes, parking charges, fuel, and driver allowances.'
+        ],
+        exclusions: [
+          'Chilika Lake boat ride and Gangasagar ferry tickets (at own expense).',
+          'Monument entry fees, camera fees, ropeway, or special darshan tickets.',
+          'Lunch and any meals/snacks during transit.',
+          'Train or flight tickets to/from Puri and Kolkata.',
+          'Personal expenses (laundry, mineral water, tips, telephone, etc.).'
+        ],
+        remarks: [
+          'ગંગાસાગર ફેરી અને સાઇટસીંગ હવામાન અને સ્થાનિક પ્રશાસનની મંજૂરી પર આધારિત રહેશે.'
+        ],
+        rules: [
+          'પ્રવાસ દરમિયાન દરેક મુસાફરે માન્ય ફોટો ઓળખપત્ર (Valid Photo ID) સાથે રાખવું ફરજિયાત રહેશે.',
+          'હોટેલ ચેક-ઇન અને ચેક-આઉટ સમય હોટેલના નિયમો અનુસાર રહેશે.',
+          'દર્શન, બોટિંગ, ફેરી, રોપ-વે, કેમેરા ફી, એન્ટ્રી ટિકિટ અને વ્યક્તિગત ખર્ચ મુસાફરે સ્વખર્ચે ભોગવવાનો રહેશે (જ્યાં સુધી પેકેજમાં ઉલ્લેખ ન હોય).',
+          'ટ્રેન / ફ્લાઇટ / ફેરી મોડી પડવા કે રદ થવા માટે કંપની જવાબદાર રહેશે નહીં.',
+          'હવામાન, કુદરતી આપત્તિ, હડતાળ, રોડ બ્લોક કે સરકારી નિયંત્રણોને કારણે પ્રવાસના ક્રમમાં ફેરફાર થઈ શકે છે.',
+          'ગંગાસાગર ફેરી સેવા હવામાન અને સ્થાનિક પ્રશાસનના નિયમો પર આધારિત રહેશે.',
+          'મુસાફરોના સામાન, રોકડ અને કિંમતી વસ્તુઓની જવાબદારી મુસાફરની પોતાની રહેશે.',
+          'રૂમ શેરિંગ (Double/Triple Sharing) ઉપલબ્ધતા મુજબ આપવામાં આવશે.',
+          'કોઈ પણ મેડિકલ ઇમરજન્સી કે અકસ્માત માટે મુસાફરની પોતાની જવાબદારી રહેશે.',
+          'ટુર બુકિંગ કન્ફર્મ થયા બાદ કેન્સલેશન પોલિસી લાગુ પડશે.',
+          'મંદિર ટ્રસ્ટ તથા સ્થાનિક પ્રશાસનના નિયમોનું પાલન કરવું ફરજિયાત રહેશે.',
+          'ફ્યુઅલ ચાર્જ, ટેક્સ અથવા સરકારી નિયમોમાં ફેરફાર થશે તો ટુરના ભાવમાં ફેરફાર થઈ શકે છે.',
+          'તમામ વિવાદો માટે માત્ર અમદાવાદ ન્યાયક્ષેત્ર (Ahmedabad Jurisdiction Only) માન્ય રહેશે.'
+        ],
+        cancellation: [
+          '30+ દિવસ પહેલાં: 25% ચાર્જ.',
+          '15–30 દિવસ પહેલાં: 50% ચાર્જ.',
+          '7–14 દિવસ પહેલાં: 75% ચાર્જ.',
+          '7 દિવસથી ઓછા સમયમાં અથવા No Show: 100% ચાર્જ (કોઈ રિફંડ નહીં).'
+        ]
+      }
+    ];
+
+    const $ = s => document.querySelector(s);
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const keyDraft = 'pavanToursDraftsV2';
+    const keyCustom = 'pavanToursCustomV2';
+    let customPackages = JSON.parse(localStorage.getItem(keyCustom) || '[]');
+    let drafts = JSON.parse(localStorage.getItem(keyDraft) || '{}');
+    let current = null;
+    let selectedId = null;
+
+    const allPackages = () => [...packages, ...customPackages];
+    const isCustomPackage = id => customPackages.some(p => p.id === id);
+    const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(n) || 0);
+    const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const lines = v => (v || '').split('\n').map(x => x.trim()).filter(Boolean);
+
+    function saveDraft() {
+      if (!current) return;
+      drafts[selectedId] = clone(current);
+      localStorage.setItem(keyDraft, JSON.stringify(drafts));
+      const el = $('#savedStatus');
+      if (el) el.textContent = 'Draft saved on this device';
+    }
+
+    function renderHome() {
+      const grid = $('#packageGrid');
+      const list = allPackages();
+      $('#packageCount').textContent = `${list.length} tour packages · click any poster to build a guest itinerary`;
+      grid.innerHTML = list.map(p => `
+        <article class="package-card" role="button" tabindex="0" data-package="${safe(p.id)}" style="--card-image:url('${safe(p.image || '')}')">
+          <div class="card-top">
+            <span class="card-logo">
+              <img src="${LOGO_URL}" alt="Pavan Tours" onerror="this.hidden=true">
+              <span>Pavan Tours & Travels</span>
+            </span>
+            <div class="card-badges">
+              ${isCustomPackage(p.id) ? '<span class="card-custom-badge">Custom</span>' : ''}
+              <span class="card-duration">${safe(p.duration || 'Custom Tour')}</span>
+            </div>
+          </div>
+          <div class="card-info">
+            <h3>${safe(p.title || 'Untitled Journey')}</h3>
+            <p>${safe(p.route || p.pickupDrop || 'Custom route')}</p>
+            <div class="card-meta">
+              ${p.departureDate ? `<span>📅 ${safe(p.departureDate)}</span>` : ''}
+              ${p.transport ? `<span>🚌 ${safe(p.transport)}</span>` : ''}
+            </div>
+            <div class="card-bottom">
+              <span class="card-price">Starting <strong>${money(p.basePrice)}</strong> <span>/ person</span></span>
+              <span class="card-open">Build Itinerary →</span>
+            </div>
+          </div>
+        </article>
+      `).join('') || '<div class="home-empty">No packages yet. Click "+ New Package" to create your first itinerary.</div>';
+
+      grid.querySelectorAll('[data-package]').forEach(card => {
+        card.addEventListener('click', () => openPackage(card.dataset.package));
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openPackage(card.dataset.package);
+          }
+        });
+      });
+    }
+
+    function openPackage(id) {
+      selectedId = id;
+      const source = drafts[id] || allPackages().find(p => p.id === id);
+      if (!source) return;
+      current = clone(source);
+      $('#homePage').classList.add('hidden');
+      $('#workspacePage').classList.remove('hidden');
+      renderEditor();
+      renderDocument();
+      window.scrollTo(0, 0);
+    }
+
+    function customTemplate() {
+      const id = 'custom-' + Date.now();
+      return {
+        id,
+        title: 'New Custom Journey',
+        duration: '3N / 4D',
+        basePrice: 10000,
+        departureDate: '',
+        persons: 2,
+        pickupDrop: 'Ahmedabad / Ahmedabad',
+        transport: 'AC Vehicle',
+        mealPlan: 'Breakfast & Dinner',
+        rooms: '1 Room',
+        hotels: 'Deluxe Hotel',
+        route: '',
+        image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1100&q=82',
+        days: [{ day: 'Day 01', title: 'Arrival & Sightseeing', description: '' }],
+        inclusions: ['Hotel accommodation as per itinerary.', 'Breakfast & Dinner.', 'All sightseeing & transfers by AC vehicle.'],
+        exclusions: ['Train / Flight tickets.', 'Monument entry fees & personal expenses.'],
+        remarks: ['Rates are subject to availability at the time of booking.'],
+        rules: ['Valid Government Photo ID is mandatory for all guests.'],
+        cancellation: ['Cancellation charges apply as per company policy.'],
+        highlights: ''
+      };
+    }
+
+    function openNew() {
+      const p = customTemplate();
+      customPackages.push(p);
+      localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+      renderHome();
+      openPackage(p.id);
+    }
+
+    function field(name, label, value, opts = {}) {
+      const type = opts.type || 'text';
+      const cls = opts.span ? 'span-2' : '';
+      const fieldValue = name === 'departureDate' ? dateToIso(value) : value;
+      return `
+        <div class="field ${cls}">
+          <label for="f-${name}">${label}</label>
+          ${opts.textarea
+            ? `<textarea id="f-${name}" data-field="${name}" placeholder="${safe(opts.placeholder || '')}">${safe(value || '')}</textarea>`
+            : `<input id="f-${name}" data-field="${name}" type="${type}" value="${safe(fieldValue ?? '')}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.step ? `step="${opts.step}"` : ''} placeholder="${safe(opts.placeholder || '')}">`
+          }
+        </div>`;
+    }
+
+    function dateToIso(value) {
+      const text = String(value || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+      const match = text.match(/\b(\d{1,2})\s+([a-z]+)\.?[,]?\s+(\d{4})\b/i);
+      if (!match) return '';
+      const month = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].findIndex(name => name === match[2].slice(0, 3).toLowerCase()) + 1;
+      if (!month) return '';
+      return `${match[3]}-${String(month).padStart(2, '0')}-${String(match[1]).padStart(2, '0')}`;
+    }
+
+    function formatTravelDate(value, offset = 0) {
+      const iso = dateToIso(value);
+      if (!iso) return value || '';
+      const [year, month, day] = iso.split('-').map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day + offset));
+      return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
+    }
+
+    function itineraryDateMarkup(value, offset) {
+      const date = formatTravelDate(value, offset);
+      return date ? `<span class="itinerary-day-date">${safe(date)}</span>` : '';
+    }
+    function dayEditor(d, i) {
+      return `
+        <div class="day-editor" data-day-index="${i}">
+          <div class="day-editor-head">
+            <input aria-label="Day label" data-day-key="day" value="${safe(d.day)}">
+            <input aria-label="Day title" data-day-key="title" value="${safe(d.title)}" placeholder="Day title">
+            <div class="day-actions">
+              <button type="button" class="tiny-button" data-action="up" data-index="${i}" title="Move up">↑</button>
+              <button type="button" class="tiny-button" data-action="down" data-index="${i}" title="Move down">↓</button>
+              <button type="button" class="tiny-button" data-action="delete" data-index="${i}" title="Delete day">×</button>
+            </div>
+          </div>
+          <textarea data-day-key="description" aria-label="Day description" placeholder="Describe the day's plan">${safe(d.description)}</textarea>
+        </div>`;
+    }
+
+    function renderEditor() {
+      const editor = $('#editorPanel');
+      const custom = isCustomPackage(selectedId);
+      editor.innerHTML = `
+        <div class="editor-head">
+          <h2>Itinerary Editor</h2>
+          <button type="button" class="back-link" id="resetOriginal" title="Restore this package's original details">↺ Reset to Original</button>
+        </div>
+
+        <div class="guest-spotlight">
+          <label for="guestName">Guest Name (Instant Quotation)</label>
+          <input id="guestName" data-field="guestName" value="${safe(current.guestName || '')}" placeholder="e.g. Jagatbhai Makwana" autocomplete="name">
+          <small>Type the guest name to immediately personalize the itinerary & PDF.</small>
+        </div>
+
+        <div class="editor-toolbar">
+          <button type="button" class="button button-dark button-small" id="saveDraftBtn">Save Draft</button>
+          <button type="button" class="button button-quiet button-small" id="removePackage">${custom ? 'Delete Custom' : 'Clear Draft'}</button>
+        </div>
+
+        <fieldset class="fieldset">
+          <legend>Package Overview</legend>
+          <div class="form-grid">
+            ${field('title', 'Package Title', current.title, { span: true })}
+            ${field('duration', 'Duration', current.duration)}
+            ${field('departureDate', 'Travel Date', current.departureDate, { type: 'date' })}
+            ${field('basePrice', 'Base Price / Person (₹)', current.basePrice, { type: 'number', min: 0 })}
+            ${field('persons', 'No. of Persons', current.persons, { type: 'number', min: 1 })}
+            ${field('rooms', 'Rooms', current.rooms)}
+            ${field('pickupDrop', 'Pickup / Drop', current.pickupDrop)}
+            ${field('transport', 'Transport Type', current.transport)}
+            ${field('mealPlan', 'Meal Plan', current.mealPlan)}
+            ${field('hotels', 'Hotels', current.hotels, { textarea: true, span: true })}
+            ${field('route', 'Route / Destinations', current.route, { textarea: true, span: true })}
+            ${field('highlights', 'Tour Highlights', current.highlights, { textarea: true, span: true })}
+            ${field('specialNote', 'Special Note / ખાસ નોંધ (Optional)', current.specialNote || '', { textarea: true, span: true })}
+            ${current.sharingOptions !== undefined ? field('sharingOptions', 'Sharing Options', current.sharingOptions, { textarea: true, span: true }) : ''}
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>Bill / Cost Breakdown (Optional)</legend>
+          <div class="switch-row" style="border-top:0;padding-top:4px;">
+            <span>
+              <strong>Add Bill to Itinerary & PDF</strong>
+              <small>Includes package, train and flight costs with per-person and group totals</small>
+            </span>
+            <input class="switch" type="checkbox" id="costToggle" ${current.includeCost ? 'checked' : ''} aria-label="Include cost calculation">
+          </div>
+          <div id="costInputs" class="${current.includeCost ? '' : 'hidden'}">
+            <div class="cost-fields">
+              ${field('trainCost', 'Train Ticket / Person (₹)', current.trainCost || 0, { type: 'number', min: 0 })}
+              ${field('flightCost', 'Flight Ticket / Person (₹)', current.flightCost || 0, { type: 'number', min: 0 })}
+              ${field('extraCost', 'Extra Add-ons / Person (₹)', current.extraCost || 0, { type: 'number', min: 0 })}
+              ${field('discount', 'Discount / Person (₹)', current.discount || 0, { type: 'number', min: 0 })}
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>Day-Wise Itinerary</legend>
+          <div id="dayEditors">${(current.days || []).map((d, i) => dayEditor(d, i)).join('')}</div>
+          <button type="button" class="add-day" id="addDay">＋ Add Day</button>
+        </fieldset>
+
+        ${['inclusions', 'exclusions', 'remarks', 'rules', 'cancellation'].map(k => `
+          <fieldset class="fieldset">
+            <legend>${({ inclusions: 'Inclusions', exclusions: 'Exclusions', remarks: 'Remarks', rules: 'Rules & Regulations', cancellation: 'Cancellation Policy' })[k]}</legend>
+            <div class="field">
+              <textarea data-list="${k}" aria-label="${k}" placeholder="One item per line">${safe((current[k] || []).join('\n'))}</textarea>
+            </div>
+            <div class="switch-row">
+              <span><strong>Show in Itinerary & PDF</strong><small>Toggle visibility of this section</small></span>
+              <input class="switch" type="checkbox" data-show="${k}" ${current.show?.[k] !== false ? 'checked' : ''} aria-label="Show ${k}">
+            </div>
+          </fieldset>
+        `).join('')}
+
+        <div class="field" style="margin-top:15px">${field('image', 'Poster Image URL', current.image, { span: true })}</div>
+      `;
+
+      editor.querySelectorAll('[data-field]').forEach(el => el.addEventListener('input', () => {
+        let value = el.type === 'number' ? Number(el.value) : el.value;
+        if (el.dataset.field === 'persons') value = Math.max(1, Number(value) || 1);
+        current[el.dataset.field] = value;
+        saveDraft();
+        renderDocument();
+      }));
+
+      editor.querySelectorAll('[data-list]').forEach(el => el.addEventListener('input', () => {
+        current[el.dataset.list] = lines(el.value);
+        saveDraft();
+        renderDocument();
+      }));
+
+      editor.querySelectorAll('[data-show]').forEach(el => el.addEventListener('change', () => {
+        current.show = current.show || {};
+        current.show[el.dataset.show] = el.checked;
+        saveDraft();
+        renderDocument();
+      }));
+
+      $('#costToggle').addEventListener('change', e => {
+        current.includeCost = e.target.checked;
+        $('#costInputs').classList.toggle('hidden', !e.target.checked);
+        saveDraft();
+        renderDocument();
+      });
+
+      $('#addDay').addEventListener('click', () => {
+        current.days.push({ day: `Day ${String(current.days.length + 1).padStart(2, '0')}`, title: '', description: '' });
+        saveDraft();
+        renderEditor();
+        renderDocument();
+      });
+
+      $('#dayEditors').addEventListener('input', e => {
+        const box = e.target.closest('[data-day-index]');
+        if (!box) return;
+        const d = current.days[Number(box.dataset.dayIndex)];
+        if (e.target.dataset.dayKey) d[e.target.dataset.dayKey] = e.target.value;
+        saveDraft();
+        renderDocument();
+      });
+
+      $('#dayEditors').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const i = Number(btn.dataset.index);
+        const action = btn.dataset.action;
+        if (action === 'delete') current.days.splice(i, 1);
+        if (action === 'up' && i > 0) [current.days[i - 1], current.days[i]] = [current.days[i], current.days[i - 1]];
+        if (action === 'down' && i < current.days.length - 1) [current.days[i + 1], current.days[i]] = [current.days[i], current.days[i + 1]];
+        saveDraft();
+        renderEditor();
+        renderDocument();
+      });
+
+      $('#saveDraftBtn').addEventListener('click', () => {
+        saveDraft();
+        $('#savedStatus').textContent = 'Draft saved just now';
+      });
+
+      $('#resetOriginal').addEventListener('click', () => {
+        if (!confirm('Reset all edits for this package back to its original details?')) return;
+        const original = packages.find(p => p.id === selectedId) || customPackages.find(p => p.id === selectedId);
+        current = clone(original);
+        delete drafts[selectedId];
+        localStorage.setItem(keyDraft, JSON.stringify(drafts));
+        renderEditor();
+        renderDocument();
+        $('#savedStatus').textContent = 'Reset to original package';
+      });
+
+      $('#removePackage').addEventListener('click', () => {
+        if (custom) {
+          if (!confirm('Delete this custom package and its saved draft?')) return;
+          customPackages = customPackages.filter(p => p.id !== selectedId);
+          localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+          delete drafts[selectedId];
+          localStorage.setItem(keyDraft, JSON.stringify(drafts));
+          backHome();
+        } else {
+          if (!confirm('Clear your saved draft edits for this package?')) return;
+          delete drafts[selectedId];
+          localStorage.setItem(keyDraft, JSON.stringify(drafts));
+          current = clone(packages.find(p => p.id === selectedId));
+          renderEditor();
+          renderDocument();
+          $('#savedStatus').textContent = 'Draft cleared';
+        }
+      });
+    }
+
+    function listSection(title, key) {
+      const items = current[key] || [];
+      if (current.show?.[key] === false || !items.length) return '';
+      return `
+        <section class="doc-section">
+          <h3>${safe(title)}</h3>
+          <ul class="detail-list">${items.map(x => `<li>${safe(x)}</li>`).join('')}</ul>
+        </section>`;
+    }
+
+    function renderDocument() {
+      if (!current) return;
+      const guest = (current.guestName || '').trim();
+      const rows = [
+        ['Guest Name', guest || 'Valued Guest'],
+        ['Package Name', current.title],
+        ['Duration', current.duration],
+        ['Travel Date', formatTravelDate(current.departureDate)],
+        ['No. of Persons', current.persons],
+        ['Pickup / Drop', current.pickupDrop],
+        ['Transport Type', current.transport],
+        ['Meal Plan', current.mealPlan],
+        ['No. of Rooms', current.rooms],
+        ['Hotels', current.hotels],
+        ['Route', current.route]
+      ];
+      const base = Number(current.basePrice) || 0;
+      const train = Number(current.trainCost) || 0;
+      const flight = Number(current.flightCost) || 0;
+      const extra = Number(current.extraCost) || 0;
+      const discount = Number(current.discount) || 0;
+      const persons = Math.max(1, Number(current.persons) || 1);
+      const totalPerPerson = base + train + flight + extra - discount;
+      const totalGroup = totalPerPerson * persons;
+
+      const costSection = current.includeCost ? `
+        <section class="doc-section">
+          <h3>Cost Calculation & Billing Breakdown</h3>
+          <table class="cost-table">
+            <thead>
+              <tr><th>Cost Component (Per Person)</th><th>Amount</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Base Package Price</td><td>${money(base)}</td></tr>
+              <tr><td>Train Ticket Cost</td><td>${money(train)}</td></tr>
+              <tr><td>Flight Ticket Cost</td><td>${money(flight)}</td></tr>
+              ${extra > 0 ? `<tr><td>Extra Add-ons</td><td>${money(extra)}</td></tr>` : ''}
+              ${discount > 0 ? `<tr><td>Discount</td><td>− ${money(discount)}</td></tr>` : ''}
+              <tr class="cost-total"><td>Total Bill Per Person</td><td>${money(totalPerPerson)}</td></tr>
+              <tr class="cost-total"><td>Total Group Bill (${persons} ${persons === 1 ? 'Person' : 'Persons'})</td><td>${money(totalGroup)}</td></tr>
+            </tbody>
+          </table>
+          <p class="cost-note">Per-person and group totals are calculated automatically based on the selected package and add-ons.</p>
+        </section>` : '';
+
+      const sharingRow = current.sharingOptions
+        ? `<tr><th>Sharing Options</th><td>${safe(current.sharingOptions).replace(/\n/g, '<br>')}</td></tr>`
+        : '';
+
+      const specialNoteSection = (current.specialNote || '').trim()
+        ? `<section class="doc-section"><h3>Special Note / ખાસ નોંધ</h3><div class="special-note-box">${safe(current.specialNote)}</div></section>`
+        : '';
+
+      $('#printDocument').innerHTML = `
+        <header class="print-head">
+          <div class="print-head-left">
+            <img src="${LOGO_URL}" alt="Pavan Tours & Travels logo" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+            <div class="print-mark" hidden>P</div>
+            <div class="print-brand">
+              <h2>PAVAN TOURS & TRAVELS</h2>
+              <p>Ahmedabad · Gujarat · India</p>
+              <p class="tagline">Dream It, Plan It, Live It</p>
+            </div>
+          </div>
+          <div class="print-head-right">
+            <strong>Tour Quotation & Itinerary</strong>
+            <span>+91 9909900089 / 9913190089</span><br>
+            <span>+91 99257 01525</span>
+          </div>
+        </header>
+
+        <h1 class="print-title">${safe(current.title || 'Travel Itinerary')}</h1>
+        <p class="print-subtitle">${safe(current.duration || '')}${current.departureDate ? ` · ${safe(formatTravelDate(current.departureDate))}` : ''}</p>
+
+        <div class="greeting">
+          Dear Sir/ma'am,${guest ? `<br><strong>${safe(guest)}</strong>` : ''}<br>
+          Greetings from <strong>Pavan Tours & Travels</strong> ("Dream It, Plan It, Live It"). Please find below your customized tour itinerary and package details.
+        </div>
+
+        <section class="doc-section">
+          <h3>Package Overview</h3>
+          <table class="overview-table">
+            <tbody>
+              ${rows.map(([k, v]) => v !== undefined && v !== '' ? `<tr><th>${k}</th><td>${safe(v).replace(/\n/g, '<br>')}</td></tr>` : '').join('')}
+              ${sharingRow}
+              <tr><th>Package Rate</th><td><strong>${money(base)}/- per person</strong></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        ${current.highlights ? `<section class="doc-section"><h3>Tour Highlights</h3><p style="font-size:12.5px;margin:0">${safe(current.highlights)}</p></section>` : ''}
+
+        <section class="doc-section">
+          <h3>Short Day-Wise Itinerary</h3>
+          <table class="overview-table">
+            <tbody>
+              ${(current.days || []).map((d, index) => `<tr><th>${safe(d.day)}${itineraryDateMarkup(current.departureDate, index)}</th><td>${safe(d.title || 'Itinerary')}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </section>
+
+        <section class="doc-section">
+          <h3>Detailed Day-Wise Itinerary</h3>
+          ${(current.days || []).map((d, index) => `
+            <div class="day-row">
+              <div class="day-number">${safe(d.day)}${itineraryDateMarkup(current.departureDate, index)}</div>
+              <div class="day-copy">
+                <h4>${safe(d.title || 'Itinerary')}</h4>
+                <p>${safe(d.description || 'Details to be confirmed.')}</p>
+              </div>
+            </div>
+          `).join('')}
+        </section>
+
+        ${costSection}
+        ${specialNoteSection}
+        ${listSection('Inclusions', 'inclusions')}
+        ${listSection('Exclusions', 'exclusions')}
+        ${listSection('Remarks', 'remarks')}
+        ${listSection('Rules & Regulations', 'rules')}
+        ${listSection('Cancellation Policy', 'cancellation')}
+
+        <footer class="doc-footer">
+          <strong>PAVAN TOURS & TRAVELS</strong> · <em>Dream It, Plan It, Live It</em><br>
+          205, Sunrise Mall, Nr. Swaminarayan Mandir, Mansi Circle, Judges Bunglow Road, Ahmedabad 380015<br>
+          Contact: 9909900089 / 9913190089 / 99257 01525
+        </footer>
+      `;
+    }
+
+    function pdfFileName() {
+      const clean = s => (s || '').trim().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+      const pkg = clean(current?.title || 'Itinerary');
+      const guest = clean(current?.guestName || 'Guest');
+      return `Pavan_Tours_${pkg}_${guest}.pdf`;
+    }
+
+    async function downloadPdf() {
+      const btn = $('#exportPdf');
+      const docEl = $('#printDocument');
+      if (!docEl || !window.html2canvas || !window.jspdf?.jsPDF) {
+        document.title = pdfFileName().replace(/\.pdf$/i, '');
+        window.print();
+        return;
+      }
+
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Generating PDF...';
+
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const marginX = 12;
+        const marginTop = 12;
+        const marginBottom = 14;
+        const contentW = pageW - marginX * 2;
+        const maxY = pageH - marginBottom;
+
+        // Build clean printable blocks so sections/rows never split awkwardly across pages
+        const blocks = [];
+        for (const child of docEl.children) {
+          if (child.classList.contains('doc-section')) {
+            const heading = child.querySelector('h3');
+            const rows = child.querySelectorAll('.day-row, tbody tr');
+            if (rows.length > 4) {
+              // Split large sections cleanly by heading + first item, then remaining rows
+              if (heading) blocks.push(heading);
+              const table = child.querySelector('table');
+              if (table) {
+                const thead = table.querySelector('thead');
+                if (thead) blocks.push(thead);
+                table.querySelectorAll('tbody tr').forEach(tr => blocks.push(tr));
+              } else {
+                child.querySelectorAll('.day-row').forEach(row => blocks.push(row));
+              }
+              const note = child.querySelector('.cost-note');
+              if (note) blocks.push(note);
+            } else {
+              blocks.push(child);
+            }
+          } else {
+            blocks.push(child);
+          }
+        }
+
+        // Render full #printDocument in offscreen clone at exact A4 width (794px) for consistent typography
+        const host = document.createElement('div');
+        host.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;background:#fff;padding:28px 32px;z-index:-1;';
+        const cloneDoc = docEl.cloneNode(true);
+        cloneDoc.style.boxShadow = 'none';
+        cloneDoc.style.border = 'none';
+        cloneDoc.style.padding = '0';
+        cloneDoc.style.margin = '0';
+        cloneDoc.style.maxWidth = 'none';
+        host.appendChild(cloneDoc);
+        document.body.appendChild(host);
+
+        let cursorY = marginTop;
+
+        const appendElementToPdf = async (el) => {
+          const canvas = await window.html2canvas(el, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false
+          });
+          const imgData = canvas.toDataURL('image/jpeg', 0.94);
+          const imgW = contentW;
+          const imgH = (canvas.height * imgW) / canvas.width;
+
+          if (cursorY + imgH > maxY && cursorY > marginTop + 5) {
+            pdf.addPage();
+            cursorY = marginTop;
+          }
+
+          pdf.addImage(imgData, 'JPEG', marginX, cursorY, imgW, imgH, undefined, 'FAST');
+          cursorY += imgH + 2.5;
+        };
+
+        // Group children of cloneDoc into atomic chunks
+        const children = Array.from(cloneDoc.children);
+        for (const child of children) {
+          if (child.classList.contains('doc-section')) {
+            const h3 = child.querySelector('h3');
+            const dayRows = Array.from(child.querySelectorAll('.day-row'));
+            const listItems = Array.from(child.querySelectorAll('.detail-list li'));
+            const tableRows = Array.from(child.querySelectorAll('tbody tr'));
+
+            if (dayRows.length > 0) {
+              // Render section heading + first day together, then each day
+              const headWrap = document.createElement('div');
+              headWrap.style.cssText = 'background:#fff;';
+              if (h3) headWrap.appendChild(h3.cloneNode(true));
+              headWrap.appendChild(dayRows[0].cloneNode(true));
+              cloneDoc.appendChild(headWrap);
+              await appendElementToPdf(headWrap);
+              headWrap.remove();
+
+              for (let i = 1; i < dayRows.length; i++) {
+                await appendElementToPdf(dayRows[i]);
+              }
+              continue;
+            }
+
+            if (tableRows.length > 8) {
+              // Split long tables into chunks of 6 rows
+              if (h3) await appendElementToPdf(h3);
+              const table = child.querySelector('table');
+              for (let i = 0; i < tableRows.length; i += 6) {
+                const miniTable = document.createElement('table');
+                miniTable.className = table.className;
+                const tbody = document.createElement('tbody');
+                tableRows.slice(i, i + 6).forEach(r => tbody.appendChild(r.cloneNode(true)));
+                miniTable.appendChild(tbody);
+                cloneDoc.appendChild(miniTable);
+                await appendElementToPdf(miniTable);
+                miniTable.remove();
+              }
+              continue;
+            }
+
+            if (listItems.length > 8) {
+              if (h3) await appendElementToPdf(h3);
+              for (let i = 0; i < listItems.length; i += 6) {
+                const ul = document.createElement('ul');
+                ul.className = 'detail-list';
+                listItems.slice(i, i + 6).forEach(li => ul.appendChild(li.cloneNode(true)));
+                cloneDoc.appendChild(ul);
+                await appendElementToPdf(ul);
+                ul.remove();
+              }
+              continue;
+            }
+          }
+
+          await appendElementToPdf(child);
+        }
+
+        host.remove();
+        pdf.save(pdfFileName());
+        $('#savedStatus').textContent = `Downloaded ${pdfFileName()}`;
+      } catch (err) {
+        console.warn('Direct PDF generation fallback to print:', err);
+        document.title = pdfFileName().replace(/\.pdf$/i, '');
+        window.print();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    function backHome() {
+      saveDraft();
+      $('#workspacePage').classList.add('hidden');
+      $('#homePage').classList.remove('hidden');
+      renderHome();
+      window.scrollTo(0, 0);
+    }
+
+    $('#brandHomeLink').addEventListener('click', e => {
+      e.preventDefault();
+      if (!$('#workspacePage').classList.contains('hidden')) backHome();
+    });
+    $('#newPackageTop').addEventListener('click', openNew);
+    $('#backHome').addEventListener('click', backHome);
+
+    $('#savePackage').addEventListener('click', () => {
+      if (!current) return;
+      const index = customPackages.findIndex(p => p.id === selectedId);
+      if (index >= 0) {
+        customPackages[index] = clone(current);
+      } else {
+        const copy = clone(current);
+        copy.id = 'custom-' + Date.now();
+        selectedId = copy.id;
+        current.id = copy.id;
+        customPackages.push(copy);
+      }
+      localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+      saveDraft();
+      renderHome();
+      renderEditor();
+      $('#savedStatus').textContent = 'Saved as custom package';
+    });
+
+    $('#printPdf').addEventListener('click', () => {
+      document.title = pdfFileName().replace(/\.pdf$/i, '');
+      window.print();
+    });
+
+    $('#exportPdf').addEventListener('click', downloadPdf);
+
+    renderHome();
+  </script>
+</body>
+</html>

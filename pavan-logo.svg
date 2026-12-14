@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-labelledby="title desc">
+  <title id="title">Pavan Tours &amp; Travels</title>
+  <desc id="desc">Orange sun and mountain mark above Pavan Tours &amp; Travels and the tagline Dream It, Plan It, Live It.</desc>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fffefa"/>
+      <stop offset="1" stop-color="#f6f1e8"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0.8" y2="1">
+      <stop stop-color="#ff9a08"/>
+      <stop offset="1" stop-color="#e76500"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="400" fill="url(#paper)"/>
+  <circle cx="322" cy="107" r="78" fill="url(#sun)"/>
+  <path d="M158 154 210 111l25 16 55-66 53 60 27-16 65 52" fill="none" stroke="#17202a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m259 92 31-31 31 34-28-9-15 17z" fill="#fff" opacity=".96"/>
+  <path d="m287 109 26-9 24 20-30-9-15 10z" fill="#fff" opacity=".92"/>
+  <path d="m119 84 11-27 8 13 27 4-24 5-12 17-2-14z" fill="#111820"/>
+  <path d="M116 88 95 96" stroke="#111820" stroke-width="5" stroke-linecap="round"/>
+  <path d="M60 252h480" stroke="#e88a22" stroke-width="2"/>
+  <text x="300" y="250" text-anchor="middle" fill="#f07800" font-family="Arial,Helvetica,sans-serif" font-size="126" font-weight="900" letter-spacing="1">PAVAN</text>
+  <path d="M63 291h40m394 0h40" stroke="#e88a22" stroke-width="4"/>
+  <text x="300" y="305" text-anchor="middle" fill="#171717" font-family="Arial,Helvetica,sans-serif" font-size="39" font-weight="800" letter-spacing="1">TOURS &amp; TRAVELS</text>
+  <text x="300" y="368" text-anchor="middle" fill="#171717" font-family="Georgia,'Times New Roman',serif" font-size="31" font-style="italic">Dream It, Plan It, Live It</text>
+</svg>
