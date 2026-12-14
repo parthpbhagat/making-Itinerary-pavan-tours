@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <style>
     :root {
       --ink: #172b3a;
@@ -182,6 +183,43 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
+    }
+    .pdf-import {
+      margin: 0 0 22px;
+      border: 1px dashed #c9b894;
+      border-radius: 6px;
+      background: #fffdf8;
+      transition: border-color .15s, background .15s;
+    }
+    .pdf-import.drag-over { border-color: var(--orange); background: #fff4e5; }
+    .pdf-import-content {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 17px 20px;
+    }
+    .pdf-import-icon {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 50px;
+      flex: 0 0 auto;
+      border: 1px solid #e8ad76;
+      border-radius: 4px;
+      color: #b94c2b;
+      background: #fff7ee;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .pdf-import-copy { flex: 1; min-width: 0; }
+    .pdf-import-copy h3 { margin: 0 0 3px; font-size: 14px; color: var(--navy); }
+    .pdf-import-copy p { margin: 0; color: var(--muted); font-size: 12px; }
+    .pdf-import-status { padding: 0 20px 12px 79px; margin: 0; color: var(--muted); font-size: 12px; }
+    .pdf-import-status.error { color: #a53b2b; }
+    @media(max-width:620px) {
+      .pdf-import-content { flex-wrap: wrap; padding: 14px; }
+      .pdf-import-copy { flex-basis: calc(100% - 64px); }
+      .pdf-import-status { padding: 0 14px 12px; }
     }
     .package-card {
       min-height: 280px;
@@ -718,6 +756,19 @@
       <p id="packageCount"></p>
     </div>
 
+    <section class="pdf-import" id="pdfImportZone" aria-label="Import a package from PDF">
+      <input id="pdfFileInput" type="file" accept="application/pdf,.pdf" hidden>
+      <div class="pdf-import-content">
+        <div class="pdf-import-icon" aria-hidden="true">PDF</div>
+        <div class="pdf-import-copy">
+          <h3>Import a Package from PDF</h3>
+          <p>Drop a tour quotation here to create an editable custom package, or browse for a PDF.</p>
+        </div>
+        <button class="button button-quiet button-small" type="button" id="browsePdf">Choose PDF</button>
+      </div>
+      <p class="pdf-import-status" id="pdfImportStatus" role="status">Text-based PDFs work best. Scanned PDFs need OCR before import.</p>
+    </section>
+
     <section class="package-grid" id="packageGrid" aria-label="Travel packages"></section>
 
     <footer class="app-footer">
@@ -1182,6 +1233,139 @@
       localStorage.setItem(keyCustom, JSON.stringify(customPackages));
       renderHome();
       openPackage(p.id);
+    }
+
+    async function readPdfLines(file) {
+      if (!window.pdfjsLib) throw new Error('PDF reader is still loading. Please try again in a moment.');
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const lines = [];
+      try {
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          const page = await pdf.getPage(pageNumber);
+          const content = await page.getTextContent();
+          const rows = [];
+          for (const item of content.items) {
+            if (!item.str?.trim() || !item.transform) continue;
+            const x = item.transform[4];
+            const y = item.transform[5];
+            let row = rows.find(candidate => Math.abs(candidate.y - y) < 3);
+            if (!row) {
+              row = { y, items: [] };
+              rows.push(row);
+            }
+            row.items.push({ x, text: item.str.replace(/\u0000/g, '').trim() });
+          }
+          lines.push(...rows
+            .sort((a, b) => b.y - a.y)
+            .map(row => row.items.sort((a, b) => a.x - b.x).map(item => item.text).join(' ').replace(/\s+/g, ' ').trim())
+            .filter(Boolean));
+        }
+      } finally {
+        await pdf.destroy();
+      }
+      return lines;
+    }
+
+    function importedField(lines, label) {
+      const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matcher = new RegExp(`^${escaped}\\s*:?\\s*(.*)$`, 'i');
+      const index = lines.findIndex(line => matcher.test(line));
+      if (index < 0) return '';
+      return lines[index].replace(matcher, '$1').trim() || lines[index + 1] || '';
+    }
+
+    function importedList(lines, heading, stopHeadings) {
+      const headingMatcher = new RegExp(`^(?:Tour )?${heading}\\s*:?[ ]*(.*)$`, 'i');
+      const start = lines.findIndex(line => headingMatcher.test(line));
+      if (start < 0) return null;
+      const items = [];
+      const first = lines[start].replace(headingMatcher, '$1').trim();
+      if (first) items.push(first);
+      const stopMatcher = stopHeadings.length ? new RegExp(`^(?:${stopHeadings.join('|')})\\b`, 'i') : null;
+      for (const line of lines.slice(start + 1)) {
+        if (stopMatcher?.test(line)) break;
+        const item = line.replace(/^[✓✔✕×•▪\s]+/, '').trim();
+        if (item) items.push(item);
+      }
+      return items;
+    }
+
+    function importedDays(lines) {
+      const detailStart = lines.findIndex(line => /detailed day[- ]wise itinerary/i.test(line));
+      const source = detailStart >= 0 ? lines.slice(detailStart + 1) : lines;
+      const stop = /^(cost calculation|inclusions|exclusions|remarks|rules(?: & regulations)?|cancellation policy|package overview|tour highlights)\b/i;
+      const days = [];
+      let active = null;
+      for (const line of source) {
+        if (stop.test(line)) break;
+        const match = line.match(/^(Day\s*\d{1,2}|દિવસ\s*\d{1,2})\s*(.*)$/i);
+        if (match) {
+          active = { day: match[1].replace(/\s+/g, ' '), title: '', description: '' };
+          const remainder = match[2].trim();
+          if (remainder && !/^\d{1,2}\s+[a-z]{3,9}\.?[,]?\s+\d{4}$/i.test(remainder)) active.title = remainder;
+          days.push(active);
+        } else if (active && line.trim()) {
+          if (!active.title) active.title = line.trim();
+          else active.description = [active.description, line.trim()].filter(Boolean).join('\n');
+        }
+      }
+      return days;
+    }
+
+    function packageFromPdf(lines, file) {
+      const p = customTemplate();
+      const title = importedField(lines, 'Package Name') || importedField(lines, 'Package Title');
+      p.title = title || file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ');
+      p.duration = importedField(lines, 'Duration') || p.duration;
+      const travelDate = importedField(lines, 'Travel Date');
+      p.departureDate = dateToIso(travelDate) || travelDate || '';
+      const persons = importedField(lines, 'No. of Persons');
+      if (persons) p.persons = Number(persons.match(/\d+/)?.[0]) || p.persons;
+      const packageRate = importedField(lines, 'Package Rate');
+      const amount = packageRate.match(/[₹]?\s*([\d,]+)/);
+      if (amount) p.basePrice = Number(amount[1].replace(/,/g, '')) || p.basePrice;
+      p.pickupDrop = importedField(lines, 'Pickup / Drop') || p.pickupDrop;
+      p.transport = importedField(lines, 'Transport Type') || p.transport;
+      p.mealPlan = importedField(lines, 'Meal Plan') || p.mealPlan;
+      p.rooms = importedField(lines, 'No. of Rooms') || p.rooms;
+      p.hotels = importedField(lines, 'Hotels') || p.hotels;
+      p.route = importedField(lines, 'Route') || p.route;
+      p.days = importedDays(lines);
+      if (!p.days.length) {
+        p.days = [{ day: 'Day 01', title: 'Imported Itinerary', description: lines.join('\n').slice(0, 5000) }];
+      }
+      p.inclusions = importedList(lines, 'Inclusions', ['Exclusions', 'Remarks', 'Rules', 'Cancellation Policy']) || [];
+      p.exclusions = importedList(lines, 'Exclusions', ['Remarks', 'Rules', 'Cancellation Policy']) || [];
+      p.remarks = importedList(lines, 'Remarks', ['Rules', 'Cancellation Policy']) || [];
+      p.rules = importedList(lines, 'Rules(?: & Regulations)?', ['Cancellation Policy']) || [];
+      p.cancellation = importedList(lines, 'Cancellation Policy', []) || [];
+      p.remarks.push(`Imported from ${file.name}. Review extracted details before sharing.`);
+      return p;
+    }
+
+    async function importPackagePdf(file) {
+      const status = $('#pdfImportStatus');
+      if (!file || (!file.type.includes('pdf') && !file.name.toLowerCase().endsWith('.pdf'))) {
+        status.textContent = 'Please choose a PDF file.';
+        status.classList.add('error');
+        return;
+      }
+      status.textContent = `Reading ${file.name}…`;
+      status.classList.remove('error');
+      try {
+        const lines = await readPdfLines(file);
+        if (!lines.length) throw new Error('This PDF has no selectable text. Scanned PDFs need OCR before import.');
+        const p = packageFromPdf(lines, file);
+        customPackages.push(p);
+        localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+        renderHome();
+        status.textContent = `Imported “${p.title}” as a new custom package. Review the fields before sharing.`;
+        openPackage(p.id);
+      } catch (error) {
+        status.textContent = error.message || 'Could not read this PDF. Please try another file.';
+        status.classList.add('error');
+      }
     }
 
     function field(name, label, value, opts = {}) {
@@ -1845,6 +2029,32 @@
     });
 
     $('#exportPdf').addEventListener('click', downloadPdf);
+
+    const pdfImportZone = $('#pdfImportZone');
+    const pdfFileInput = $('#pdfFileInput');
+    $('#browsePdf').addEventListener('click', () => pdfFileInput.click());
+    pdfFileInput.addEventListener('change', e => {
+      const [file] = e.target.files || [];
+      if (file) importPackagePdf(file);
+      e.target.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(eventName => pdfImportZone.addEventListener(eventName, e => {
+      e.preventDefault();
+      pdfImportZone.classList.add('drag-over');
+    }));
+    ['dragleave', 'dragend'].forEach(eventName => pdfImportZone.addEventListener(eventName, e => {
+      if (!pdfImportZone.contains(e.relatedTarget)) pdfImportZone.classList.remove('drag-over');
+    }));
+    pdfImportZone.addEventListener('drop', e => {
+      e.preventDefault();
+      pdfImportZone.classList.remove('drag-over');
+      const file = [...(e.dataTransfer?.files || [])].find(item => item.type.includes('pdf') || item.name.toLowerCase().endsWith('.pdf'));
+      if (file) importPackagePdf(file);
+      else {
+        $('#pdfImportStatus').textContent = 'Drop a PDF file to import a package.';
+        $('#pdfImportStatus').classList.add('error');
+      }
+    });
 
     renderHome();
   </script>
