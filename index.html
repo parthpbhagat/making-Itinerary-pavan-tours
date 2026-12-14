@@ -582,6 +582,11 @@
       letter-spacing: .4px;
       padding-top: 2px;
     }
+    .drag-handle { cursor: grab; touch-action: none; }
+    .drag-handle:active { cursor: grabbing; }
+    .day-editor.dragging { opacity: .45; }
+    .day-editor.drop-before { border-top: 3px solid var(--orange); }
+    .day-editor.drop-after { border-bottom: 3px solid var(--orange); }
     .itinerary-day-date { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; }
     .day-copy h4 { font-size: 13.5px; margin: 0 0 4px; color: var(--navy); }
     .day-copy p { font-size: 12.5px; color: #3c4850; margin: 0; white-space: pre-line; line-height: 1.55; }
@@ -1222,6 +1227,7 @@
             <input aria-label="Day label" data-day-key="day" value="${safe(d.day)}">
             <input aria-label="Day title" data-day-key="title" value="${safe(d.title)}" placeholder="Day title">
             <div class="day-actions">
+              <button type="button" class="tiny-button drag-handle" draggable="true" aria-label="Drag to reorder day" title="Drag to reorder">⠿</button>
               <button type="button" class="tiny-button" data-action="up" data-index="${i}" title="Move up">↑</button>
               <button type="button" class="tiny-button" data-action="down" data-index="${i}" title="Move down">↓</button>
               <button type="button" class="tiny-button" data-action="delete" data-index="${i}" title="Delete day">×</button>
@@ -1354,6 +1360,50 @@
         if (e.target.dataset.dayKey) d[e.target.dataset.dayKey] = e.target.value;
         saveDraft();
         renderDocument();
+      });
+
+      $('#dayEditors').addEventListener('dragstart', e => {
+        const handle = e.target.closest('.drag-handle');
+        const box = handle?.closest('.day-editor');
+        if (!box) return;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', box.dataset.dayIndex);
+        box.classList.add('dragging');
+      });
+
+      $('#dayEditors').addEventListener('dragover', e => {
+        const target = e.target.closest('.day-editor');
+        if (!target || !e.dataTransfer.types.includes('text/plain')) return;
+        e.preventDefault();
+        const rect = target.getBoundingClientRect();
+        const after = e.clientY >= rect.top + rect.height / 2;
+        target.classList.toggle('drop-before', !after);
+        target.classList.toggle('drop-after', after);
+      });
+
+      $('#dayEditors').addEventListener('drop', e => {
+        const target = e.target.closest('.day-editor');
+        if (!target) return;
+        e.preventDefault();
+        const from = Number(e.dataTransfer.getData('text/plain'));
+        const targetIndex = Number(target.dataset.dayIndex);
+        if (!Number.isInteger(from) || from < 0 || from >= current.days.length || from === targetIndex) return;
+        const rect = target.getBoundingClientRect();
+        const after = e.clientY >= rect.top + rect.height / 2;
+        const [movedDay] = current.days.splice(from, 1);
+        let destination = targetIndex;
+        if (from < destination) destination--;
+        if (after) destination++;
+        current.days.splice(destination, 0, movedDay);
+        saveDraft();
+        renderEditor();
+        renderDocument();
+      });
+
+      $('#dayEditors').addEventListener('dragend', () => {
+        $('#dayEditors').querySelectorAll('.dragging, .drop-before, .drop-after').forEach(el => {
+          el.classList.remove('dragging', 'drop-before', 'drop-after');
+        });
       });
 
       $('#dayEditors').addEventListener('click', e => {
