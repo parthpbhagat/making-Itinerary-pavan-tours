@@ -1,0 +1,12 @@
+# Environment & Security Files
+.env
+.env.*
+!.env.example
+env-config.js
+
+# Local Database & Reference Files
+*.db
+*.db-shm
+*.db-wal
+db/
+*.pdf

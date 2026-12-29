@@ -16,6 +16,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
+  <script src="env-config.js"></script>
   <style>
     :root {
       --ink: #172b3a;
@@ -2140,7 +2141,7 @@
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--muted);">
           <input type="checkbox" id="loginRemember" checked> Keep me signed in
         </label>
-        <span style="color:var(--muted);font-size:11px;">Default: <code>admin</code> / <code>pavan@2026</code></span>
+        <span id="loginHint" style="color:var(--muted);font-size:11px;">Secured by local .env</span>
       </div>
       <button type="submit" class="button button-primary" id="loginSubmitBtn" style="width:100%;padding:12px;">🔓 Sign In to Studio</button>
     </form>
@@ -4860,8 +4861,9 @@
     });
 
     // --- AUTH / LOGIN SECURITY MODULE ---
-    const keyAuth = 'pavanToursAuthV1';
-    const keySession = 'pavanToursSessionV1';
+    const ENV = window.__APP_ENV__ || {};
+    const keyAuth = ENV.APP_AUTH_STORAGE_KEY || 'pavanToursAuthV1';
+    const keySession = ENV.APP_SESSION_KEY || 'pavanToursSessionV1';
 
     function hashString(str) {
       let h = 2166136261;
@@ -4875,7 +4877,23 @@
     function getAuthConfig() {
       const saved = safeLoad(keyAuth, null, false);
       if (saved && saved.username && saved.passHash) return saved;
-      return { username: 'admin', passHash: hashString('pavan@2026') };
+      if (ENV.APP_AUTH_USERNAME && ENV.APP_AUTH_PASSWORD) {
+        return { username: String(ENV.APP_AUTH_USERNAME), passHash: hashString(String(ENV.APP_AUTH_PASSWORD)) };
+      }
+      return null;
+    }
+
+    function updateLoginHint() {
+      const hint = $('#loginHint');
+      if (!hint) return;
+      const cfg = getAuthConfig();
+      if (!cfg) {
+        hint.textContent = 'First-time setup: create Username & Password (min 4 chars)';
+      } else if (ENV.APP_AUTH_USERNAME && !safeLoad(keyAuth, null, false)) {
+        hint.textContent = 'Protected by local .env';
+      } else {
+        hint.textContent = 'Protected Studio Login';
+      }
     }
 
     function unlockApp() {
@@ -4891,16 +4909,34 @@
       document.body.classList.add('app-locked');
       $('#loginOverlay')?.classList.remove('hidden');
       if ($('#loginPass')) $('#loginPass').value = '';
+      updateLoginHint();
     }
 
     function attemptLogin(username, password, remember) {
-      const cfg = getAuthConfig();
-      const uOk = String(username || '').trim().toLowerCase() === cfg.username.toLowerCase();
-      const pOk = hashString(String(password || '')) === cfg.passHash;
+      let cfg = getAuthConfig();
+      const u = String(username || '').trim();
+      const p = String(password || '');
+      if (!cfg) {
+        if (!u || p.length < 4) {
+          const err = $('#loginError');
+          if (err) {
+            err.textContent = 'Enter a username and password (min 4 characters) to set up access.';
+            err.classList.remove('hidden');
+          }
+          return false;
+        }
+        cfg = { username: u, passHash: hashString(p) };
+        localStorage.setItem(keyAuth, JSON.stringify(cfg));
+      }
+      const uOk = u.toLowerCase() === cfg.username.toLowerCase();
+      const pOk = hashString(p) === cfg.passHash;
       if (!uOk || !pOk) {
         const err = $('#loginError');
         const card = $('#loginForm');
-        if (err) err.classList.remove('hidden');
+        if (err) {
+          err.textContent = 'Invalid username or password.';
+          err.classList.remove('hidden');
+        }
         if (card) {
           card.classList.remove('shake');
           void card.offsetWidth;
@@ -4916,9 +4952,10 @@
     }
 
     (() => {
+      updateLoginHint();
       const cfg = getAuthConfig();
       const activeToken = sessionStorage.getItem(keySession) || localStorage.getItem(keySession);
-      if (activeToken === cfg.username + ':' + cfg.passHash) {
+      if (cfg && activeToken === cfg.username + ':' + cfg.passHash) {
         unlockApp();
       }
     })();
