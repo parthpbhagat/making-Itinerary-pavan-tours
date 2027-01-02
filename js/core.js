@@ -8,6 +8,7 @@ const keyPassengers = 'pavanToursPassengersV1';
 const keyBank = 'pavanToursBankV1';
 const keyDriveUrl = 'pavanToursDriveUrlV1';
 const keyDriveFiles = 'pavanToursDriveFilesV1';
+const keySeatMaps = 'pavanToursSeatMapsByTourV1';
 function safeLoad(key, fallback, expectArray) {
   try {
     const raw = localStorage.getItem(key);
@@ -57,6 +58,7 @@ let currentReceipt = null;
 let dbAvailable = false;
 let driveWebhookUrl = localStorage.getItem(keyDriveUrl) || (window.__APP_ENV__?.GOOGLE_DRIVE_WEBHOOK_URL || '');
 let driveFiles = safeLoad(keyDriveFiles, [], true);
+let seatMapsByTour = safeLoad(keySeatMaps, {}, false);
 
 async function apiFetch(url, opts = {}) {
   if (location.protocol === 'file:') return null;
@@ -114,6 +116,7 @@ async function initDatabaseSync() {
     if (Array.isArray(state.passengersList)) { passengersList = state.passengersList; localStorage.setItem(keyPassengers, JSON.stringify(passengersList)); }
     if (state.bankDetails && typeof state.bankDetails === 'object') { bankDetails = state.bankDetails; localStorage.setItem(keyBank, JSON.stringify(bankDetails)); }
     if (Array.isArray(state.driveFiles)) { driveFiles = state.driveFiles; localStorage.setItem(keyDriveFiles, JSON.stringify(driveFiles)); }
+    if (state.seatMaps && typeof state.seatMaps === 'object') { seatMapsByTour = state.seatMaps; localStorage.setItem(keySeatMaps, JSON.stringify(seatMapsByTour)); }
     if (typeof renderHome === 'function') renderHome();
   }
 }

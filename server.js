@@ -117,6 +117,13 @@ async function initDatabase() {
       travel_date VARCHAR(80),
       amount DOUBLE DEFAULT 0,
       created_at VARCHAR(40) NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS seat_maps (
+      map_key VARCHAR(255) PRIMARY KEY,
+      tour_name VARCHAR(255),
+      travel_date VARCHAR(80),
+      data LONGTEXT NOT NULL,
+      updated_at VARCHAR(40) NOT NULL
     )`
   ];
   for (const stmt of ddl) await tidbPool.query(stmt);
@@ -182,10 +189,13 @@ async function getAllState() {
   const [rcptRows] = await tidbPool.query('SELECT data FROM receipts ORDER BY created_at DESC');
   const [paxRows] = await tidbPool.query('SELECT data FROM passengers ORDER BY updated_at ASC');
   const [drvRows] = await tidbPool.query('SELECT * FROM drive_files ORDER BY created_at DESC');
+  const [smapRows] = await tidbPool.query('SELECT map_key, data FROM seat_maps');
   const bankRaw = await getSetting('bankDetails');
   const driveRaw = await getSetting('driveWebhookUrl');
   const drafts = {};
   for (const r of draftRows) drafts[r.package_id] = JSON.parse(r.data);
+  const seatMaps = {};
+  for (const r of smapRows) seatMaps[r.map_key] = JSON.parse(r.data);
   return {
     dbLabel: activeDbLabel,
     customPackages: pkgRows.map(r => JSON.parse(r.data)),
@@ -195,7 +205,8 @@ async function getAllState() {
     passengersList: paxRows.map(r => JSON.parse(r.data)),
     bankDetails: bankRaw ? JSON.parse(bankRaw) : null,
     driveWebhookUrl: driveRaw || (process.env.GOOGLE_DRIVE_WEBHOOK_URL || ''),
-    driveFiles: drvRows
+    driveFiles: drvRows,
+    seatMaps
   };
 }
 
@@ -346,6 +357,17 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/settings/drive' && req.method === 'PUT') {
       const body = await readBody(req);
       await setSetting('driveWebhookUrl', String(body.url || ''));
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/seatmaps' && req.method === 'PUT') {
+      const body = await readBody(req);
+      if (!body?.mapKey) return sendJson(res, 400, { error: 'Missing mapKey' });
+      const now = new Date().toISOString();
+      await tidbPool.query(
+        'INSERT INTO seat_maps (map_key, tour_name, travel_date, data, updated_at) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE tour_name = VALUES(tour_name), travel_date = VALUES(travel_date), data = VALUES(data), updated_at = VALUES(updated_at)',
+        [String(body.mapKey), String(body.tourName || ''), String(body.travelDate || ''), JSON.stringify(body.seats || {}), now]
+      );
       return sendJson(res, 200, { ok: true });
     }
 
