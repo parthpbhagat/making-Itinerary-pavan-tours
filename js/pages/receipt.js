@@ -99,6 +99,7 @@ function renderReceiptPage() {
       <span class="status-note" id="rcptStatus">${savedReceipts.length} saved receipts</span>
       <button type="button" class="button button-quiet button-small" id="rcptNewBtn">＋ New Receipt</button>
       <button type="button" class="button button-whatsapp button-small" id="rcptWaBtn">💬 WhatsApp Receipt</button>
+      <button type="button" class="button button-quiet button-small" id="rcptDriveBtn">☁ Save PDF to Drive</button>
       <button type="button" class="button button-dark button-small" id="rcptSaveBtn">💾 Save Receipt</button>
       <button type="button" class="button button-primary button-small" id="rcptPdfBtn">⇩ Download Receipt PDF</button>
     </div>
@@ -169,14 +170,29 @@ function renderReceiptPage() {
 
   $('#rcptBackHome').addEventListener('click', () => { showView('home'); renderHome(); });
   $('#rcptNewBtn').addEventListener('click', () => { currentReceipt = defaultReceipt(); renderReceiptPage(); });
-  $('#rcptSaveBtn').addEventListener('click', () => {
+  $('#rcptSaveBtn').addEventListener('click', async () => {
     const idx = savedReceipts.findIndex(x => x.id === currentReceipt.id);
     const snap = clone(currentReceipt);
     if (idx >= 0) savedReceipts[idx] = snap;
     else savedReceipts.unshift(snap);
     localStorage.setItem(keyReceipts, JSON.stringify(savedReceipts));
+    await apiFetch('/api/receipts', { method: 'POST', body: JSON.stringify(snap) });
     renderReceiptPage();
-    $('#rcptStatus').textContent = `Saved receipt for ${currentReceipt.guestName || 'Guest'}`;
+    $('#rcptStatus').textContent = `Saved to DB for ${currentReceipt.guestName || 'Guest'}`;
+  });
+  $('#rcptDriveBtn')?.addEventListener('click', async () => {
+    const clean = s => (s || '').trim().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+    const fname = `Pavan_Receipt_${clean(currentReceipt.guestName || 'Guest')}_${clean(currentReceipt.bookingDate || '')}.pdf`;
+    const built = await buildPdfFile($('#receiptPaper'), fname);
+    if (!built) { alert('PDF generator is still loading.'); return; }
+    const rec = await uploadToGoogleDrive('Receipts', built.filename, built.file, 'application/pdf', $('#rcptDriveBtn'), {
+      recordType: 'Receipt',
+      guestName: currentReceipt.guestName || 'Guest',
+      packageTitle: currentReceipt.packageTitle || '',
+      travelDate: currentReceipt.journeyDate || currentReceipt.bookingDate || '',
+      amount: Number(currentReceipt.totalAmount) || 0
+    });
+    if (rec) $('#rcptStatus').textContent = rec.drive_url ? `Saved to Drive & indexed in DB` : `Uploaded ${built.filename} to Drive/Receipts`;
   });
   $('#rcptPdfBtn').addEventListener('click', () => {
     const clean = s => (s || '').trim().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
@@ -197,11 +213,12 @@ function renderReceiptPage() {
     });
   });
   page.querySelectorAll('[data-del-rcpt]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       if (!confirm('Delete this saved receipt?')) return;
       const id = btn.dataset.delRcpt;
       savedReceipts = savedReceipts.filter(x => x.id !== id);
       localStorage.setItem(keyReceipts, JSON.stringify(savedReceipts));
+      await apiFetch(`/api/receipts/${encodeURIComponent(id)}`, { method: 'DELETE' });
       renderReceiptPage();
     });
   });

@@ -148,6 +148,7 @@ function renderPassengerDetailPage(paxId) {
     if (idx >= 0) passengersList[idx] = p;
     else passengersList.push(p);
     localStorage.setItem(keyPassengers, JSON.stringify(passengersList));
+    apiFetch('/api/passengers', { method: 'POST', body: JSON.stringify(p) });
     editingPassengerId = p.id;
     $('#paxSaveStatus').textContent = `Saved ${p.fullName}`;
     $('#goToPaxList').textContent = `📋 View Passenger List (${passengersList.length})`;

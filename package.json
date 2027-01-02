@@ -1,0 +1,12 @@
+{
+  "name": "pavan-tours-itinerary-studio",
+  "version": "2.1.0",
+  "description": "Pavan Tours & Travels — Itinerary Builder, Receipt PDF, Passenger Excel, SQLite DB & Google Drive Sync",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}

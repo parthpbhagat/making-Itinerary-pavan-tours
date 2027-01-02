@@ -69,6 +69,7 @@ function duplicatePackage(id) {
   copy.title = `${copy.title || 'Journey'} (Copy)`;
   customPackages.push(copy);
   localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+  apiFetch('/api/packages', { method: 'POST', body: JSON.stringify(copy) });
   renderHome();
   openPackage(copy.id);
 }
@@ -113,6 +114,7 @@ function openNew() {
   const p = customTemplate();
   customPackages.push(p);
   localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+  apiFetch('/api/packages', { method: 'POST', body: JSON.stringify(p) });
   renderHome();
   openPackage(p.id);
 }
@@ -394,6 +396,7 @@ function renderEditor() {
     current = clone(original);
     delete drafts[selectedId];
     localStorage.setItem(keyDraft, JSON.stringify(drafts));
+    apiFetch(`/api/drafts/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
     renderEditor();
     renderDocument();
     $('#savedStatus').textContent = 'Reset to original package';
@@ -406,11 +409,14 @@ function renderEditor() {
       localStorage.setItem(keyCustom, JSON.stringify(customPackages));
       delete drafts[selectedId];
       localStorage.setItem(keyDraft, JSON.stringify(drafts));
+      apiFetch(`/api/packages/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+      apiFetch(`/api/drafts/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
       backHome();
     } else {
       if (!confirm('Clear your saved draft edits for this package?')) return;
       delete drafts[selectedId];
       localStorage.setItem(keyDraft, JSON.stringify(drafts));
+      apiFetch(`/api/drafts/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
       current = clone(packages.find(p => p.id === selectedId));
       renderEditor();
       renderDocument();
@@ -656,6 +662,7 @@ function saveCurrentQuotation(opts = {}) {
   if (idx >= 0) savedQuotations[idx] = entry;
   else savedQuotations.unshift(entry);
   localStorage.setItem(keyQuotations, JSON.stringify(savedQuotations));
+  apiFetch('/api/quotations', { method: 'POST', body: JSON.stringify(entry) });
   if (!opts.silent && $('#savedStatus')) {
     $('#savedStatus').textContent = `Saved itinerary for ${entry.guestName}`;
   }

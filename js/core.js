@@ -6,6 +6,8 @@ const keyQuotations = 'pavanToursQuotationsV1';
 const keyReceipts = 'pavanToursReceiptsV1';
 const keyPassengers = 'pavanToursPassengersV1';
 const keyBank = 'pavanToursBankV1';
+const keyDriveUrl = 'pavanToursDriveUrlV1';
+const keyDriveFiles = 'pavanToursDriveFilesV1';
 function safeLoad(key, fallback, expectArray) {
   try {
     const raw = localStorage.getItem(key);
@@ -52,6 +54,176 @@ let homeSearch = '';
 let homeFilter = 'all';
 let editingPassengerId = null;
 let currentReceipt = null;
+let dbAvailable = false;
+let driveWebhookUrl = localStorage.getItem(keyDriveUrl) || (window.__APP_ENV__?.GOOGLE_DRIVE_WEBHOOK_URL || '');
+let driveFiles = safeLoad(keyDriveFiles, [], true);
+
+async function apiFetch(url, opts = {}) {
+  if (location.protocol === 'file:') return null;
+  try {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      ...opts
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function initDatabaseSync() {
+  const badge = $('#dbBadge');
+  const state = await apiFetch('/api/state');
+  if (!state) {
+    if (badge) badge.textContent = '🟡 Local Storage';
+    return;
+  }
+  dbAvailable = true;
+  if (badge) badge.textContent = `🟢 ${state.dbLabel || 'DB Connected'}`;
+
+  if (state.driveWebhookUrl && !driveWebhookUrl) {
+    driveWebhookUrl = state.driveWebhookUrl;
+    localStorage.setItem(keyDriveUrl, driveWebhookUrl);
+  }
+
+  const dbEmpty =
+    (!state.customPackages || !state.customPackages.length) &&
+    (!state.drafts || !Object.keys(state.drafts).length) &&
+    (!state.savedQuotations || !state.savedQuotations.length) &&
+    (!state.savedReceipts || !state.savedReceipts.length) &&
+    (!state.passengersList || !state.passengersList.length);
+
+  const hasLocal =
+    customPackages.length ||
+    Object.keys(drafts).length ||
+    savedQuotations.length ||
+    savedReceipts.length ||
+    passengersList.length;
+
+  if (dbEmpty && hasLocal) {
+    await apiFetch('/api/restore', {
+      method: 'POST',
+      body: JSON.stringify({ customPackages, drafts, savedQuotations, savedReceipts, passengersList, bankDetails })
+    });
+  } else {
+    if (Array.isArray(state.customPackages)) { customPackages = state.customPackages; localStorage.setItem(keyCustom, JSON.stringify(customPackages)); }
+    if (state.drafts && typeof state.drafts === 'object') { drafts = state.drafts; localStorage.setItem(keyDraft, JSON.stringify(drafts)); }
+    if (Array.isArray(state.savedQuotations)) { savedQuotations = state.savedQuotations; localStorage.setItem(keyQuotations, JSON.stringify(savedQuotations)); }
+    if (Array.isArray(state.savedReceipts)) { savedReceipts = state.savedReceipts; localStorage.setItem(keyReceipts, JSON.stringify(savedReceipts)); }
+    if (Array.isArray(state.passengersList)) { passengersList = state.passengersList; localStorage.setItem(keyPassengers, JSON.stringify(passengersList)); }
+    if (state.bankDetails && typeof state.bankDetails === 'object') { bankDetails = state.bankDetails; localStorage.setItem(keyBank, JSON.stringify(bankDetails)); }
+    if (Array.isArray(state.driveFiles)) { driveFiles = state.driveFiles; localStorage.setItem(keyDriveFiles, JSON.stringify(driveFiles)); }
+    if (typeof renderHome === 'function') renderHome();
+  }
+}
+
+function getDriveWebhookUrl() {
+  return (driveWebhookUrl || localStorage.getItem(keyDriveUrl) || window.__APP_ENV__?.GOOGLE_DRIVE_WEBHOOK_URL || '').trim();
+}
+
+function openDriveModal() {
+  const inp = $('#driveWebhookInput');
+  if (inp) inp.value = getDriveWebhookUrl();
+  const st = $('#driveModalStatus');
+  if (st) st.textContent = getDriveWebhookUrl() ? 'Google Drive Web App URL configured.' : 'Paste your deployed Apps Script Web App URL to enable 1-click Drive uploads.';
+  $('#driveModal')?.classList.remove('hidden');
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      resolve(res.includes(',') ? res.split(',')[1] : res);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function uploadToGoogleDrive(folder, fileName, blob, mimeType, triggerBtn, meta = {}) {
+  const url = getDriveWebhookUrl();
+  if (!url) {
+    openDriveModal();
+    return null;
+  }
+  const orig = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Uploading to Drive...'; }
+  try {
+    const base64Data = await blobToBase64(blob);
+    if (dbAvailable) {
+      const res = await apiFetch('/api/drive/upload', {
+        method: 'POST',
+        body: JSON.stringify({
+          webhookUrl: url,
+          folder,
+          fileName,
+          mimeType: mimeType || 'application/pdf',
+          base64Data,
+          meta
+        })
+      });
+      if (res && res.ok && res.record) {
+        driveFiles.unshift(res.record);
+        localStorage.setItem(keyDriveFiles, JSON.stringify(driveFiles));
+        return res.record;
+      }
+      alert(res?.error || 'Google Drive upload failed. Check your Apps Script Web App URL & permissions.');
+      return null;
+    }
+
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'uploadFile',
+        folder,
+        fileName,
+        mimeType: mimeType || 'application/pdf',
+        base64Data
+      })
+    });
+    return { file_name: fileName, folder, drive_url: '' };
+  } catch (err) {
+    console.error('Drive upload error:', err);
+    return null;
+  } finally {
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = orig; }
+  }
+}
+
+async function syncDatabaseToDrive(triggerBtn) {
+  const url = getDriveWebhookUrl();
+  if (!url) { openDriveModal(); return false; }
+  const orig = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Syncing DB...'; }
+  try {
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'syncDatabase',
+        data: {
+          syncedAt: new Date().toISOString(),
+          customPackages,
+          drafts,
+          savedQuotations,
+          savedReceipts,
+          passengersList,
+          bankDetails
+        }
+      })
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = orig; }
+  }
+}
 
 const allPackages = () => [...packages, ...customPackages];
 const isCustomPackage = id => customPackages.some(p => p.id === id);
@@ -59,12 +231,21 @@ const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency:
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lines = v => (v || '').split('\n').map(x => x.trim()).filter(Boolean);
 
+let draftSyncTimer = null;
 function saveDraft() {
   if (!current) return;
   drafts[selectedId] = clone(current);
   localStorage.setItem(keyDraft, JSON.stringify(drafts));
   const el = $('#savedStatus');
-  if (el) el.textContent = 'Draft saved on this device';
+  if (el) el.textContent = dbAvailable ? 'Saved to SQLite DB' : 'Draft saved on this device';
+  if (dbAvailable) {
+    clearTimeout(draftSyncTimer);
+    const snapId = selectedId;
+    const snapData = clone(current);
+    draftSyncTimer = setTimeout(() => {
+      apiFetch(`/api/drafts/${encodeURIComponent(snapId)}`, { method: 'PUT', body: JSON.stringify(snapData) });
+    }, 350);
+  }
 }
 
 function showView(view) {
@@ -74,7 +255,9 @@ function showView(view) {
     receipt: '#receiptPage',
     passengerDetail: '#passengerDetailPage',
     passengerList: '#passengerListPage',
-    quotations: '#quotationsPage'
+    quotations: '#quotationsPage',
+    seatMap: '#seatMapPage',
+    driveRecords: '#driveRecordsPage'
   };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
@@ -86,7 +269,9 @@ function showView(view) {
     receipt: '#navReceipt',
     passengerDetail: '#navPassengerDetail',
     passengerList: '#navPassengerList',
-    quotations: '#navQuotations'
+    quotations: '#navQuotations',
+    seatMap: '#navSeatMap',
+    driveRecords: '#navDriveRecords'
   };
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   const activeBtn = $(navMap[view]);

@@ -50,7 +50,11 @@ function renderQuotationsPage() {
   page.querySelectorAll('[data-change-qstatus]').forEach(sel => {
     sel.addEventListener('change', () => {
       const item = savedQuotations.find(x => x.id === sel.dataset.changeQstatus);
-      if (item) { item.status = sel.value; localStorage.setItem(keyQuotations, JSON.stringify(savedQuotations)); }
+      if (item) {
+        item.status = sel.value;
+        localStorage.setItem(keyQuotations, JSON.stringify(savedQuotations));
+        apiFetch('/api/quotations', { method: 'POST', body: JSON.stringify(item) });
+      }
     });
   });
   page.querySelectorAll('[data-open-quote]').forEach(btn => {
@@ -77,6 +81,7 @@ function renderQuotationsPage() {
       if (!confirm('Delete this saved quotation?')) return;
       savedQuotations = savedQuotations.filter(x => x.id !== btn.dataset.delQuote);
       localStorage.setItem(keyQuotations, JSON.stringify(savedQuotations));
+      apiFetch(`/api/quotations/${encodeURIComponent(btn.dataset.delQuote)}`, { method: 'DELETE' });
       renderQuotationsPage();
     });
   });

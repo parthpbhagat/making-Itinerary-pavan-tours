@@ -44,12 +44,23 @@ $('#navPassengerList').addEventListener('click', () => {
   showView('passengerList');
   renderPassengerListPage();
 });
+$('#navSeatMap')?.addEventListener('click', () => {
+  closeMenuDrawer();
+  showView('seatMap');
+  renderSeatMapPage();
+});
 $('#navQuotations').addEventListener('click', () => {
   closeMenuDrawer();
   showView('quotations');
   renderQuotationsPage();
 });
+$('#navDriveRecords')?.addEventListener('click', () => {
+  closeMenuDrawer();
+  showView('driveRecords');
+  renderDriveRecordsPage();
+});
 $('#navBankDrawer').addEventListener('click', () => { closeMenuDrawer(); openBankModal(); });
+$('#navDriveDrawer')?.addEventListener('click', () => { closeMenuDrawer(); openDriveModal(); });
 $('#navNewDrawer').addEventListener('click', () => { closeMenuDrawer(); openNew(); });
 
 $('#newPackageTop').addEventListener('click', openNew);
@@ -126,6 +137,33 @@ $('#sendWaPdfBtn').addEventListener('click', async () => {
 });
 
 $('#openBankSettings').addEventListener('click', openBankModal);
+$('#closeDriveModal')?.addEventListener('click', () => $('#driveModal').classList.add('hidden'));
+$('#saveDriveUrlBtn')?.addEventListener('click', async () => {
+  const url = ($('#driveWebhookInput')?.value || '').trim();
+  driveWebhookUrl = url;
+  localStorage.setItem(keyDriveUrl, url);
+  await apiFetch('/api/settings/drive', { method: 'PUT', body: JSON.stringify({ url }) });
+  if ($('#driveModalStatus')) $('#driveModalStatus').textContent = url ? '✓ Google Drive URL saved!' : 'Google Drive URL cleared.';
+});
+$('#syncAllDriveBtn')?.addEventListener('click', async () => {
+  const ok = await syncDatabaseToDrive($('#syncAllDriveBtn'));
+  if (ok && $('#driveModalStatus')) $('#driveModalStatus').textContent = '✓ Full database backup synced to Google Drive!';
+});
+$('#driveSaveQuoteBtn')?.addEventListener('click', async () => {
+  if (!current) return;
+  saveCurrentQuotation({ silent: true });
+  const built = await buildPdfFile($('#printDocument'), pdfFileName());
+  if (!built) { alert('PDF generator is still loading.'); return; }
+  const fin = currentFinancials();
+  const rec = await uploadToGoogleDrive('Itineraries', built.filename, built.file, 'application/pdf', $('#driveSaveQuoteBtn'), {
+    recordType: 'Itinerary',
+    guestName: (current.guestName || '').trim() || 'Valued Guest',
+    packageTitle: current.title || '',
+    travelDate: current.departureDate ? formatTravelDate(current.departureDate) : '',
+    amount: current.includeCost ? fin.grandTotal : (Number(current.basePrice) || 0) * Math.max(1, Number(current.persons) || 1)
+  });
+  if (rec && $('#savedStatus')) $('#savedStatus').textContent = rec.drive_url ? `Saved to Drive & indexed in DB` : `Uploaded ${built.filename} to Drive/Itineraries`;
+});
 $('#closeBankModal').addEventListener('click', () => $('#bankModal').classList.add('hidden'));
 $('#saveBankBtn').addEventListener('click', () => {
   bankDetails = {
@@ -136,6 +174,7 @@ $('#saveBankBtn').addEventListener('click', () => {
     upiId: $('#bkUpiId').value.trim()
   };
   localStorage.setItem(keyBank, JSON.stringify(bankDetails));
+  apiFetch('/api/settings/bank', { method: 'PUT', body: JSON.stringify(bankDetails) });
   $('#bankModal').classList.add('hidden');
   if (!$('#workspacePage').classList.contains('hidden')) renderDocument();
   if (!$('#receiptPage').classList.contains('hidden')) renderReceiptPage();
@@ -181,6 +220,7 @@ $('#importBackupInput').addEventListener('change', async e => {
     if (Array.isArray(data.savedReceipts)) { savedReceipts = data.savedReceipts; localStorage.setItem(keyReceipts, JSON.stringify(savedReceipts)); }
     if (Array.isArray(data.passengersList)) { passengersList = data.passengersList; localStorage.setItem(keyPassengers, JSON.stringify(passengersList)); }
     if (data.bankDetails && typeof data.bankDetails === 'object') { bankDetails = data.bankDetails; localStorage.setItem(keyBank, JSON.stringify(bankDetails)); }
+    await apiFetch('/api/restore', { method: 'POST', body: JSON.stringify(data) });
     renderHome();
     alert('Backup restored successfully!');
   } catch {
@@ -202,6 +242,8 @@ $('#savePackage').addEventListener('click', () => {
     customPackages.push(copy);
   }
   localStorage.setItem(keyCustom, JSON.stringify(customPackages));
+  const savedPkg = customPackages.find(p => p.id === selectedId);
+  if (savedPkg) apiFetch('/api/packages', { method: 'POST', body: JSON.stringify(savedPkg) });
   saveDraft();
   renderHome();
   renderEditor();
@@ -405,3 +447,4 @@ $('#savePassBtn')?.addEventListener('click', () => {
 });
 
 renderHome();
+initDatabaseSync();

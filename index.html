@@ -72,9 +72,12 @@
         <button type="button" class="nav-btn" id="navReceipt">🧾 Receipt</button>
         <button type="button" class="nav-btn" id="navPassengerDetail">👤 Passenger Detail</button>
         <button type="button" class="nav-btn" id="navPassengerList">📋 Passenger List</button>
+        <button type="button" class="nav-btn" id="navSeatMap">💺 Bus Seat Map</button>
         <button type="button" class="nav-btn" id="navQuotations">📂 Quotations</button>
+        <button type="button" class="nav-btn" id="navDriveRecords">🔍 Drive Records</button>
         <div class="nav-divider"></div>
         <button type="button" class="nav-btn" id="navBankDrawer">🏦 Bank & UPI Settings</button>
+        <button type="button" class="nav-btn" id="navDriveDrawer">☁ Google Drive Sync</button>
         <button type="button" class="nav-btn" id="navNewDrawer">＋ New Package</button>
         <div class="nav-divider"></div>
         <button type="button" class="nav-btn" id="navPassDrawer">🔑 Change Password</button>
@@ -82,7 +85,7 @@
       </nav>
     </div>
     <div class="top-actions">
-      <span class="top-note">AHMEDABAD · 9909900089</span>
+      <span class="top-note" id="dbBadge" title="Database connection status">⏳ Checking DB...</span>
       <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle light or dark mode"
         aria-pressed="false">🌙 Dark</button>
       <button class="button button-primary" id="newPackageTop">＋ New Package</button>
@@ -160,6 +163,8 @@
   <main class="page hidden" id="passengerDetailPage"></main>
   <main class="page hidden" id="passengerListPage"></main>
   <main class="page hidden" id="quotationsPage"></main>
+  <main class="page hidden" id="seatMapPage"></main>
+  <main class="page hidden" id="driveRecordsPage"></main>
 
   <div class="modal-backdrop hidden" id="whatsappModal" role="dialog" aria-modal="true" aria-labelledby="waModalTitle">
     <div class="modal-card">
@@ -223,6 +228,28 @@
     </div>
   </div>
 
+  <div class="modal-backdrop hidden" id="driveModal" role="dialog" aria-modal="true" aria-labelledby="driveModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="driveModalTitle">☁ Google Drive Sync & Storage</h3>
+        <button type="button" class="tiny-button" id="closeDriveModal" aria-label="Close">×</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">
+        Deploy <code>google-apps-script/Code.gs</code> as a Web App on <strong>script.google.com</strong> and paste its URL below.
+        All files are saved in <strong>Pavan Tours &amp; Travels/</strong> (<code>Itineraries/</code>, <code>Receipts/</code>, <code>Passenger Lists/</code>).
+      </p>
+      <div class="field">
+        <label for="driveWebhookInput">Google Apps Script Web App URL</label>
+        <input id="driveWebhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <p id="driveModalStatus" style="font-size:11.5px;color:var(--muted);margin:0 0 12px;"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" class="button button-quiet button-small" id="syncAllDriveBtn">☁ Sync Full DB Backup</button>
+        <button type="button" class="button button-primary button-small" id="saveDriveUrlBtn">Save Drive URL</button>
+      </div>
+    </div>
+  </div>
+
   <main class="page hidden" id="workspacePage">
     <div class="workspace-actions">
       <button class="back-link" id="backHome">← All Packages</button>
@@ -230,6 +257,7 @@
       <button class="button button-quiet button-small" id="saveQuotationBtn">📂 Save Quotation</button>
       <button class="button button-quiet button-small" id="makeReceiptFromQuote">🧾 Create Receipt</button>
       <button class="button button-whatsapp button-small" id="whatsappShareBtn">💬 WhatsApp + PDF</button>
+      <button class="button button-quiet button-small" id="driveSaveQuoteBtn">☁ Save PDF to Drive</button>
       <button class="button button-quiet button-small" id="savePackage">Save as Custom Package</button>
       <button class="button button-dark button-small" id="printPdf">🖨 Print / Save PDF</button>
       <button class="button button-primary button-small" id="exportPdf">⇩ Download PDF</button>
@@ -245,11 +273,6 @@
       </section>
     </div>
   </main>
-
-  <main class="page hidden" id="receiptPage"></main>
-  <main class="page hidden" id="passengerDetailPage"></main>
-  <main class="page hidden" id="passengerListPage"></main>
-  <main class="page hidden" id="quotationsPage"></main>
 
   <div class="modal-backdrop hidden" id="whatsappModal" role="dialog" aria-modal="true" aria-labelledby="waModalTitle">
     <div class="modal-card">
@@ -319,6 +342,8 @@
   <script src="js/pages/passenger-detail.js"></script>
   <script src="js/pages/passenger-list.js"></script>
   <script src="js/pages/quotations.js"></script>
+  <script src="js/pages/seat-map.js"></script>
+  <script src="js/pages/drive-records.js"></script>
   <script src="js/app.js"></script>
 </body>
 

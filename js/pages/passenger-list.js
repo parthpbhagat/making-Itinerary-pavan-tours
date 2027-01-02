@@ -4,7 +4,7 @@ let paxFilterPkg = 'all';
 let paxFilterDate = 'all';
 let excelBannerTitle = 'PURI GROUP TOUR 20 FEB';
 
-async function exportPassengerExcel(rows, title) {
+async function buildPassengerExcelFile(rows, title) {
   const banner = (title || 'PAVAN TOURS GROUP TOUR').toUpperCase();
   // Group consecutive or matching groupName rows together so Amount/Advance/Pending merge like the screenshot
   const grouped = [];
@@ -106,20 +106,28 @@ async function exportPassengerExcel(rows, title) {
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
     const cleanTitle = banner.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
-    a.download = `Pavan_Tours_${cleanTitle || 'Passenger_List'}.xlsx`;
-    a.click();
-    return;
+    return {
+      blob,
+      filename: `Pavan_Tours_${cleanTitle || 'Passenger_List'}.xlsx`,
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    };
   }
 
   // Fallback .xls if offline
   const htmlTable = `<table><tr><th colspan="7" style="background:#ffff00;color:#ff0000;font-size:16pt;">${safe(banner)}</th></tr><tr><th>SR NO</th><th>NAME</th><th>MOBILE NO</th><th>CITY</th><th>AMOUNT</th><th>ADVANCE</th><th>PENDING AMOUNT</th></tr>${rows.map((p, i) => `<tr><td>${i + 1}</td><td>${safe(p.fullName)}</td><td>${safe(p.mobile)}</td><td>${safe(p.city)}</td><td>${safe(p.amountBreakdown || p.totalAmount)}</td><td>${safe(p.advanceAmount)}</td><td>${Math.max(0, (Number(p.totalAmount) || 0) - (Number(p.advanceAmount) || 0))}</td></tr>`).join('')}</table>`;
-  const blob = new Blob([htmlTable], { type: 'application/vnd.ms-excel' });
+  return {
+    blob: new Blob([htmlTable], { type: 'application/vnd.ms-excel' }),
+    filename: `Pavan_Tours_Passenger_List.xls`,
+    mimeType: 'application/vnd.ms-excel'
+  };
+}
+
+async function exportPassengerExcel(rows, title) {
+  const res = await buildPassengerExcelFile(rows, title);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `Pavan_Tours_Passenger_List.xls`;
+  a.href = URL.createObjectURL(res.blob);
+  a.download = res.filename;
   a.click();
 }
 
@@ -148,6 +156,7 @@ function renderPassengerListPage() {
       <span class="status-note">${filtered.length} of ${passengersList.length} passengers shown (First-Come Order)</span>
       <button type="button" class="button button-quiet button-small" id="plistAddPax">＋ Add Passenger</button>
       <button type="button" class="button button-whatsapp button-small" id="plistExcelBtn">📊 Download Filtered Excel (.xlsx)</button>
+      <button type="button" class="button button-quiet button-small" id="plistDriveBtn">☁ Save Excel to Drive</button>
       <button type="button" class="button button-dark button-small" id="plistCsvBtn">⬇ Export CSV</button>
       <button type="button" class="button button-primary button-small" id="plistPdfBtn">⇩ Download Manifest PDF</button>
     </div>
@@ -244,14 +253,26 @@ function renderPassengerListPage() {
   });
   $('#excelBannerInput').addEventListener('input', e => { excelBannerTitle = e.target.value; });
   $('#plistExcelBtn').addEventListener('click', () => exportPassengerExcel(filtered, excelBannerTitle));
+  $('#plistDriveBtn')?.addEventListener('click', async () => {
+    const res = await buildPassengerExcelFile(filtered, excelBannerTitle);
+    const rec = await uploadToGoogleDrive('Passenger Lists', res.filename, res.blob, res.mimeType, $('#plistDriveBtn'), {
+      recordType: 'Passenger List',
+      guestName: excelBannerTitle || 'Group Tour',
+      packageTitle: paxFilterPkg === 'all' ? (excelBannerTitle || 'All Tours') : paxFilterPkg,
+      travelDate: paxFilterDate === 'all' ? '' : paxFilterDate,
+      amount: 0
+    });
+    if (rec) alert(`Uploaded "${res.filename}" to Google Drive & saved reference in Database!`);
+  });
   page.querySelectorAll('[data-edit-pax]').forEach(btn => {
     btn.addEventListener('click', () => { showView('passengerDetail'); renderPassengerDetailPage(btn.dataset.editPax); });
   });
   page.querySelectorAll('[data-del-pax]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       if (!confirm('Remove this passenger from the list?')) return;
       passengersList = passengersList.filter(p => p.id !== btn.dataset.delPax);
       localStorage.setItem(keyPassengers, JSON.stringify(passengersList));
+      await apiFetch(`/api/passengers/${encodeURIComponent(btn.dataset.delPax)}`, { method: 'DELETE' });
       renderPassengerListPage();
     });
   });

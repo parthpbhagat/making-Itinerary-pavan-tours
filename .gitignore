@@ -4,6 +4,9 @@
 !.env.example
 env-config.js
 
+# Dependencies
+node_modules/
+
 # Local Database & Reference Files
 *.db
 *.db-shm
